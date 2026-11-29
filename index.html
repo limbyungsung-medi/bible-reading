@@ -397,7 +397,7 @@
   :root[data-theme="black"] .toast, :root[data-theme="navy"] .toast{background:#1E2552; color:#F3EEE2; border:1px solid rgba(226,196,106,.45); box-shadow:0 6px 20px rgba(0,0,0,.45);}
 </style>
 
-<meta name="app-build" content="2026-11-24-2">
+<meta name="app-build" content="2026-11-29-1">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2067,12 +2067,26 @@ function syncHistory(){
     var cur = history.state;
     if(!histMine(cur)){ history.replaceState(histSnap(0), ""); return; }
     if(cur.key === histKey() && !cur.guard) return;
-    if(cur.modal || rep) history.replaceState(histSnap(cur.depth || 0), "");   /* 창 안에서 다른 화면으로 간 경우: 창의 기록을 바꿔치기 */
+    /* 책 목록(📚 전체)은 "집": 그동안 쌓인 기록을 모두 걷어 내고 맨 아래로 돌아간다.
+       → 목록에서 뒤로 가기 한 번이면 "한 번 더 누르면 닫혀요", 한 번 더 누르면 바로 닫힌다. */
+    if(state.screen === "letters"){
+      if(cur.guard) return;
+      var base = _histHasGuard ? 1 : 0, d = cur.depth || 0;
+      if(d > base && !cur.modal){
+        _histCollapseTo = histSnap(base);
+        history.go(-(d - base));
+      } else history.replaceState(histSnap(d), "");
+      return;
+    }
+    /* 장·절 고르는 화면은 한 칸만 차지: 고르기 → 고르기 → 본문은 기록을 바꿔치기
+       (뒤로 가기가 고르는 화면들을 일일이 거치지 않고 바로 앞에 보던 곳으로) */
+    var picking = cur.screen === "chapters" || cur.screen === "verses";
+    if(cur.modal || rep || (picking && !cur.guard)) history.replaceState(histSnap(cur.depth || 0), "");
     else history.pushState(histSnap((cur.depth || 0) + 1), "");
   }catch(e){}
 }
 /* 첫 터치 때 맨 밑에 "보호용" 기록을 하나 깔아 둔다(사용자가 손댄 뒤에 만들어야 크롬이 건너뛰지 않는다) */
-var _histGuardMade = false;
+var _histGuardMade = false, _histHasGuard = false, _histCollapseTo = null;
 function histMakeGuard(){
   if(_histGuardMade) return;
   var cur = history.state;
@@ -2083,12 +2097,20 @@ function histMakeGuard(){
     var g = histSnap(0); g.guard = true; g.screen = "letters"; g.key = "guard";
     history.replaceState(g, "");
     history.pushState(histSnap(1), "");
+    _histHasGuard = true;
   }catch(e){}
 }
 document.addEventListener("pointerup", histMakeGuard, true);
 document.addEventListener("click", histMakeGuard, true);
 function histTopModal(){ var all = document.querySelectorAll(".modal-backdrop"); return all.length ? all[all.length - 1] : null; }
 window.addEventListener("popstate", function(e){
+  /* 📚 전체로 기록을 걷어 낸 뒤 도착: 그 자리를 책 목록으로 */
+  if(_histCollapseTo){
+    var to = _histCollapseTo; _histCollapseTo = null;
+    try{ history.replaceState(to, ""); }catch(err){}
+    if(state.screen !== "letters"){ _histFromPop = true; goLetters(); }
+    return;
+  }
   if(_histIgnorePop > 0){ _histIgnorePop--; return; }
   /* 창이 떠 있으면 그 창만 닫는다 */
   var m = histTopModal();
@@ -3981,7 +4003,9 @@ var MANUAL_SECTIONS = [
     "장의 맨 끝까지 내려가면 **‹ 이전 장 / 다음 장 ›** 버튼도 있습니다.",
     "책의 마지막 장에서 넘기면 다음 책 1장으로 이어집니다.",
     "휴대폰의 **뒤로 가기**(◁ 또는 화면 가장자리에서 밀기)를 누르면 방금 보던 장·화면으로 돌아갑니다(예: 3장 → 5장으로 갔다가 뒤로 → 4장 → 3장). 설정·검색 같은 창이 떠 있을 때는 그 창만 닫혀요.",
-    "책 목록에서 뒤로 가기를 누르면 \"한 번 더 누르면 앱이 닫혀요\"가 나오고, 한 번 더 누르면 닫힙니다. 오디오가 저절로 다음 장으로 넘어간 것은 뒤로 가기에 쌓이지 않아요."
+    "장·절을 고르는 화면은 뒤로 가기에 쌓이지 않아서, 뒤로 가기를 누르면 바로 앞에 읽던 장으로 돌아갑니다. 오디오가 저절로 다음 장으로 넘어간 것도 쌓이지 않아요.",
+    "**앱을 끝낼 때**: 맨 위 **📚 전체**를 누르면 그동안의 기록이 정리되고 책 목록이 나옵니다. 거기서 뒤로 가기를 누르면 \"한 번 더 누르면 앱이 닫혀요\"가 나오고, 한 번 더 누르면 닫힙니다(📚 전체 → 뒤로 → 뒤로).",
+    "잠깐 다른 일을 할 때는 휴대폰의 **홈 버튼(○)**만 눌러도 됩니다. 다시 열면 읽던 곳에서 이어집니다."
   ]},
   {title:"🔍 넓게 보기 (위·아래 숨기기)", items:[
     "본문을 **짧게 한 번 톡** 누르면 위쪽 메뉴와 아래쪽 오디오가 숨겨져 본문을 넓게 볼 수 있어요. 다시 톡 누르면 돌아옵니다.",

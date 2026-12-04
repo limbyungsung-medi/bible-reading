@@ -21,5 +21,20 @@
       "type": "image/png",
       "purpose": "any"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "오늘 경건의 시간 말씀 듣기",
+      "short_name": "오늘 말씀 듣기",
+      "description": "오늘 경건의 시간 본문을 휴대폰 음성으로 읽어 줍니다",
+      "url": "./#qt",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

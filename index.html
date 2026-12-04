@@ -397,7 +397,7 @@
   :root[data-theme="black"] .toast, :root[data-theme="navy"] .toast{background:#1E2552; color:#F3EEE2; border:1px solid rgba(226,196,106,.45); box-shadow:0 6px 20px rgba(0,0,0,.45);}
 </style>
 
-<meta name="app-build" content="2026-11-29-1">
+<meta name="app-build" content="2026-12-04-1">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -823,8 +823,76 @@ function findVersionKey(v){
   }
   return null;
 }
+/* ---------- 🗣 오늘 경건의 시간 본문 듣기 (#qt) ----------
+   알람을 끈 뒤 홈 화면의 "오늘 말씀 듣기"(앱 아이콘을 길게 누르면 나오는 바로가기)로 열면
+   그날 ST-A지구 경건의 시간 본문을 열고, 첫 절부터 마지막 절까지 휴대폰 음성으로 읽어 준다.
+   본문표는 ① 같은 휴대폰의 기도앱 기록 ② ../prayer/qtplan.json ③ 이 앱에 넣어 둔 표 순서로 찾는다. */
+var QT_PLAN_SEED = {
+  "2026-11":"1(일) 시136 싱가폴 2(월) 민수기1장 3(화) 민2장 4(수) 민3:1-26 5(목) 민3:27-51 6(금) 민4:1-20 7(토) 민4:21-33 8(일) 시137 인도네시아 9(월) 민4:34-49 10(화) 민5장 11(수) 민6장 12(목) 민7:1-47 13(금) 민7:48-89 14(토) 민8장 15(일) 시138 말레이시아 16(월) 민9장 17(화) 민10장 18(수) 민11장 19(목) 민12장 20(금) 민13장 21(토) 민14:1-25 22(일) 시139 레바논 23(월) 민14:26-45 24(화) 민15:1-21 25(수) 민15:22-41 26(목) 민16:1-35 27(금) 민16:36-50 28(토) 민17장 29(일) 시140 태국 30(월) 민18:1-20",
+  "2026-12":"1(화) 민수기 18:1-32 2(수) 민 19장 3(목) 민 20:1-13 4(금) 민20:14-29 5(토) 민21:1-20 6(일) 시141 베트남 7(월) 민21:21-35 8(화) 민22:1-20 9(수) 민22:21-41 10(목) 민23장 11(금) 민24장 12(토) 민25장 13(일) 시142 필리핀 14(월) 민26:1-34 15(화) 민26:35-65 16(수) 민27장 17(목) 민28장 18(금) 민29:1-11 19(토) 민29:12-40 20(일) 시143 인도 21(월) 민30장 22(화) 민31:1-24 23(수) 민31:25-54 24(목) 민32:1-27 25(금) 민32:28-42 26(토) 민33:1-37 27(일) 시144 스리랑카 28(월) 민33:38-56 29(화) 민34장 30(수) 민35장 31(목) 민36장"
+};
+var QT_ABBR = ["창","출","레","민","신","수","삿","룻","삼상","삼하","왕상","왕하","대상","대하","스","느","에","욥","시","잠","전","아","사","렘","애","겔","단","호","욜","암","옵","욘","미","나","합","습","학","슥","말","마","막","눅","요","행","롬","고전","고후","갈","엡","빌","골","살전","살후","딤전","딤후","딛","몬","히","약","벧전","벧후","요일","요이","요삼","유","계"];
+var pendingQt = /[#&]qt\b/.test(location.hash || "");
+function qtToday(){ var d = new Date(); return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2); }
+function qtPlanFromText(ym, txt){
+  var out = {}, re = /(\d{1,2})\s*\(\s*[일월화수목금토]\s*\)\s*([\s\S]*?)(?=\s*\d{1,2}\s*\(\s*[일월화수목금토]\s*\)|$)/g, m;
+  while((m = re.exec(String(txt||"")))){ var r = m[2].replace(/\s+/g," ").trim(); if(r) out[ym + "-" + ("0"+m[1]).slice(-2)] = r; }
+  return out;
+}
+function qtParseRef(s){
+  var m = /^([1-3]?\s*[가-힣]+?)\s*(\d+)\s*(?:장|편)?(?:\s*[:：]\s*(\d+)(?:\s*[-~]\s*(\d+))?)?\s*(.*)$/.exec(String(s||"").trim()); if(!m) return null;
+  var name = m[1].replace(/\s/g,""), b = 0;
+  for(var i=0;i<BOOKS.length;i++){ if(BOOKS[i].ko === name || QT_ABBR[i] === name || (name.length >= 2 && BOOKS[i].ko.indexOf(name) === 0)){ b = BOOKS[i].n; break; } }
+  if(!b) return null;
+  return {b:b, ch:Number(m[2]), v1:m[3] ? Number(m[3]) : 0, v2:m[4] ? Number(m[4]) : 0, extra:(m[5]||"").trim()};
+}
+async function qtRefFor(day){
+  try{ var sw = JSON.parse(localStorage.getItem("swgido.v1") || "null"); var hit = sw && (sw.qtplan||[]).filter(function(p){ return p.date === day; })[0]; if(hit && hit.ref) return hit.ref; }catch(e){}
+  var ym = day.slice(0,7);
+  try{ var r = await fetch(new URL("../prayer/qtplan.json", location.href).href, {cache:"no-cache"}); if(r.ok){ var j = await r.json(); if(j[ym]){ var p1 = qtPlanFromText(ym, j[ym]); if(p1[day]) return p1[day]; } } }catch(e){}
+  if(QT_PLAN_SEED[ym]){ var p2 = qtPlanFromText(ym, QT_PLAN_SEED[ym]); if(p2[day]) return p2[day]; }
+  return "";
+}
+function qtCard(title, sub, onPlay){
+  var old = document.getElementById("qtListen"); if(old) old.remove();
+  var box = el("div",{id:"qtListen", style:"position:fixed;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:9000;background:#16204A;color:#F4EFE3;border:1.5px solid #D9B24C;border-radius:20px;padding:18px 18px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:17px;line-height:1.5"});
+  box.appendChild(el("div",{style:"font-size:14px;color:#D9B24C;font-weight:700"},["오늘 경건의 시간"]));
+  box.appendChild(el("div",{style:"font-size:24px;font-weight:800;margin:2px 0 4px"},[title]));
+  if(sub) box.appendChild(el("div",{style:"font-size:15px;color:#C9CDE0"},[sub]));
+  var row = el("div",{style:"display:flex;gap:10px;margin-top:12px"});
+  row.appendChild(el("button",{style:"flex:1;min-height:58px;border:0;border-radius:14px;background:#D9B24C;color:#0E1330;font-size:20px;font-weight:800", onclick:function(){ onPlay(); box.remove(); }},["▶ 오늘 말씀 듣기"]));
+  row.appendChild(el("button",{style:"flex:none;width:58px;min-height:58px;border:0;border-radius:14px;background:#26305C;color:#F4EFE3;font-size:20px", "aria-label":"닫기", onclick:function(){ box.remove(); }},["✕"]));
+  box.appendChild(row);
+  document.body.appendChild(box);
+}
+async function startTodayQt(){
+  try{ history.replaceState(history.state, "", location.pathname + location.search); }catch(e){}
+  var day = qtToday(), raw = await qtRefFor(day), r = qtParseRef(raw);
+  if(!r){ goStartScreen(); showToast(raw ? "오늘 본문(" + raw + ")을 찾지 못했어요" : "오늘 경건의 시간 본문표가 아직 없어요"); return; }
+  var bk = bookByNum(r.b), title = (bk ? bk.ko : "") + " " + r.ch + (r.b === 19 ? "편" : "장") + (r.v1 ? " " + r.v1 + (r.v2 ? "-" + r.v2 : "") + "절" : "");
+  var range = []; if(r.v1){ for(var k=r.v1; k <= (r.v2||r.v1); k++) range.push(k); }
+  goReading(r.b, r.ch, r.v1 || null, range);
+  var stopAt = r.v2 || r.v1 || 9999;
+  var play = function(){ ttsStart(r.b, r.ch, r.v1 || 1, stopAt); };
+  if(!ttsSupported()){ showToast("이 휴대폰은 음성 읽기를 지원하지 않아요"); return; }
+  /* 먼저 바로 읽어 보고, 휴대폰이 막으면(화면을 한 번 눌러야 소리를 내는 경우) 큰 단추를 띄운다 */
+  setTimeout(function(){
+    tts.startedAt = 0; play();
+    setTimeout(function(){
+      var started = tts.on && tts.startedAt && (Date.now() - tts.startedAt) < 4000;
+      if(!started){ ttsPause(); qtCard(title, r.extra ? "🌏 오늘 열방 기도: " + r.extra : "", play); }
+      else showToast("🗣 " + title + " 읽는 중");
+    }, 1500);
+  }, 500);
+}
+window.addEventListener("hashchange", function(){
+  if(!/[#&]qt\b/.test(location.hash || "")) return;
+  pendingQt = true;
+  if(state.screen !== "connect" && state.lfaFiles && Object.keys(state.lfaFiles).length) applyPendingGo();
+});
 /* 연결된 성경 자료가 준비된 뒤 부른다. 갈 곳이 있으면 그 장을 열고 true */
 function applyPendingGo(){
+  if(pendingQt){ pendingQt = false; pendingGo = null; startTodayQt(); return true; }
   var g = pendingGo; if(!g) return false;
   pendingGo = null;
   try{ history.replaceState(history.state, "", location.pathname + location.search); }catch(e){}
@@ -3603,6 +3671,7 @@ function ttsUpdateUI(){
 function ttsSpeakCurrent(){
   var gen = ++tts.gen;
   if(!tts.on) return;
+  if(tts.stopAt && (tts.idx >= tts.verses.length || tts.verses[tts.idx].v > tts.stopAt)){ ttsPause(); tts.idx = 0; showToast("🙏 오늘 경건의 시간 본문을 다 읽었어요"); return; }
   if(tts.idx >= tts.verses.length){
     if(planStopHere(tts.book, tts.chapter)){ ttsPause(); tts.idx = 0; showToast("📅 오늘 통독 분량을 다 들었어요"); return; }
     ttsNextChapter(); return;
@@ -3630,8 +3699,9 @@ async function ttsLoad(book, chapter){
   var vs = await getChapterVerses(state.version, book, chapter);
   tts.book = book; tts.chapter = chapter; tts.version = state.version; tts.verses = vs || [];
 }
-async function ttsStart(book, chapter, fromVerse){
+async function ttsStart(book, chapter, fromVerse, stopAt){
   if(!ttsSupported()) return;
+  tts.stopAt = stopAt || null;
   if(player.el && !player.el.paused) player.el.pause();     /* MP3가 나오고 있으면 멈춤 */
   try{ speechSynthesis.cancel(); }catch(e){}
   var resume = tts.book === book && tts.chapter === chapter && tts.version === state.version && tts.verses.length;
@@ -3645,7 +3715,7 @@ async function ttsStart(book, chapter, fromVerse){
 }
 function ttsPause(){
   if(tts.on) setTimeout(saveReadingPos, 0);
-  tts.on = false; tts.gen++;
+  tts.on = false; tts.gen++; tts.stopAt = null;
   try{ speechSynthesis.cancel(); }catch(e){}
   ttsWake(false);
   ttsUpdateUI();

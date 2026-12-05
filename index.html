@@ -397,7 +397,7 @@
   :root[data-theme="black"] .toast, :root[data-theme="navy"] .toast{background:#1E2552; color:#F3EEE2; border:1px solid rgba(226,196,106,.45); box-shadow:0 6px 20px rgba(0,0,0,.45);}
 </style>
 
-<meta name="app-build" content="2026-12-04-1">
+<meta name="app-build" content="2026-12-05-1">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -853,6 +853,25 @@ async function qtRefFor(day){
   if(QT_PLAN_SEED[ym]){ var p2 = qtPlanFromText(ym, QT_PLAN_SEED[ym]); if(p2[day]) return p2[day]; }
   return "";
 }
+/* 🔁 반복 듣기: 기본은 켜짐(끄면 휴대폰에 기억). 오늘 말씀을 듣는 동안 화면 아래에 작은 띠로 보이고, 눌러서 켜고 끈다. */
+var LS_QTREPEAT = "bible_qt_repeat_v1";
+function qtRepeatOn(){ return lsGet(LS_QTREPEAT, true) !== false; }
+function qtPillUpdate(){
+  var pill = document.getElementById("qtRepeatPill");
+  if(!(tts.on && tts.qtFrom)){ if(pill) pill.remove(); return; }
+  if(!pill){
+    pill = el("div",{id:"qtRepeatPill", style:"position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:8900;display:flex;gap:8px;align-items:center;background:#16204A;border:1.5px solid #D9B24C;border-radius:30px;padding:6px 6px 6px 16px;box-shadow:0 6px 18px rgba(0,0,0,.4);color:#F4EFE3;font-size:16px;white-space:nowrap"});
+    pill.appendChild(el("span",{class:"qp-t"},[""]));
+    pill.appendChild(el("button",{class:"qp-r", style:"min-height:44px;padding:0 14px;border:0;border-radius:22px;font-size:15px;font-weight:700", onclick:function(){ lsSet(LS_QTREPEAT, !qtRepeatOn()); qtPillUpdate(); showToast(qtRepeatOn() ? "🔁 반복 듣기를 켰어요" : "한 번만 읽고 멈춥니다"); }},[""]));
+    pill.appendChild(el("button",{style:"min-height:44px;width:44px;border:0;border-radius:22px;background:#26305C;color:#F4EFE3;font-size:16px", "aria-label":"그만 듣기", onclick:function(){ ttsPause(); showToast("오늘 말씀 듣기를 멈췄어요"); }},["■"]));
+    document.body.appendChild(pill);
+  }
+  var on = qtRepeatOn();
+  pill.querySelector(".qp-t").textContent = "오늘 말씀" + (tts.qtLoop > 1 ? " · " + tts.qtLoop + "번째" : "");
+  var rb = pill.querySelector(".qp-r");
+  rb.textContent = on ? "🔁 반복 켜짐" : "1번만";
+  rb.style.background = on ? "#D9B24C" : "#26305C"; rb.style.color = on ? "#0E1330" : "#F4EFE3";
+}
 function qtCard(title, sub, onPlay){
   var old = document.getElementById("qtListen"); if(old) old.remove();
   var box = el("div",{id:"qtListen", style:"position:fixed;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:9000;background:#16204A;color:#F4EFE3;border:1.5px solid #D9B24C;border-radius:20px;padding:18px 18px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:17px;line-height:1.5"});
@@ -873,7 +892,7 @@ async function startTodayQt(){
   var range = []; if(r.v1){ for(var k=r.v1; k <= (r.v2||r.v1); k++) range.push(k); }
   goReading(r.b, r.ch, r.v1 || null, range);
   var stopAt = r.v2 || r.v1 || 9999;
-  var play = function(){ ttsStart(r.b, r.ch, r.v1 || 1, stopAt); };
+  var play = function(){ ttsStart(r.b, r.ch, r.v1 || 1, stopAt).then(function(){ tts.qtFrom = r.v1 || 1; tts.qtLoop = 1; qtPillUpdate(); }); };
   if(!ttsSupported()){ showToast("이 휴대폰은 음성 읽기를 지원하지 않아요"); return; }
   /* 먼저 바로 읽어 보고, 휴대폰이 막으면(화면을 한 번 눌러야 소리를 내는 경우) 큰 단추를 띄운다 */
   setTimeout(function(){
@@ -3671,7 +3690,17 @@ function ttsUpdateUI(){
 function ttsSpeakCurrent(){
   var gen = ++tts.gen;
   if(!tts.on) return;
-  if(tts.stopAt && (tts.idx >= tts.verses.length || tts.verses[tts.idx].v > tts.stopAt)){ ttsPause(); tts.idx = 0; showToast("🙏 오늘 경건의 시간 본문을 다 읽었어요"); return; }
+  if(tts.stopAt && (tts.idx >= tts.verses.length || tts.verses[tts.idx].v > tts.stopAt)){
+    if(tts.qtFrom && qtRepeatOn()){
+      tts.qtLoop = (tts.qtLoop || 1) + 1;
+      for(var qi = 0; qi < tts.verses.length; qi++){ if(tts.verses[qi].v >= tts.qtFrom){ tts.idx = qi; break; } }
+      showToast("🔁 처음부터 다시 듣습니다 (" + tts.qtLoop + "번째)");
+      qtPillUpdate();
+      setTimeout(function(){ if(gen === tts.gen && tts.on) ttsSpeakCurrent(); }, 2500);   /* 한 번 다 읽으면 2.5초 쉬고 다시 */
+      return;
+    }
+    ttsPause(); tts.idx = 0; showToast("🙏 오늘 경건의 시간 본문을 다 읽었어요"); return;
+  }
   if(tts.idx >= tts.verses.length){
     if(planStopHere(tts.book, tts.chapter)){ ttsPause(); tts.idx = 0; showToast("📅 오늘 통독 분량을 다 들었어요"); return; }
     ttsNextChapter(); return;
@@ -3715,7 +3744,7 @@ async function ttsStart(book, chapter, fromVerse, stopAt){
 }
 function ttsPause(){
   if(tts.on) setTimeout(saveReadingPos, 0);
-  tts.on = false; tts.gen++; tts.stopAt = null;
+  tts.on = false; tts.gen++; tts.stopAt = null; tts.qtFrom = null; tts.qtLoop = 0; qtPillUpdate();
   try{ speechSynthesis.cancel(); }catch(e){}
   ttsWake(false);
   ttsUpdateUI();

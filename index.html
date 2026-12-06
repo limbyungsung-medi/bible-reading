@@ -271,7 +271,12 @@
   .selection-bar .sb-study span{color:var(--accent);}
   .study-body{margin-bottom:6px;}
   .study-msg{font-size:14px; color:var(--text-dim); line-height:1.7; padding:8px 2px;}
-  .xref-item{display:block; width:100%; text-align:left; padding:11px 12px; margin-bottom:8px; border:1px solid var(--border); border-radius:12px; background:var(--bg); color:var(--text); font-family:inherit; cursor:pointer;}
+  .xref-item{display:flex; align-items:stretch; width:100%; margin-bottom:8px; border:1px solid var(--border); border-radius:12px; background:var(--bg); overflow:hidden;}
+  .xref-item.on{border-color:var(--accent); box-shadow:inset 3px 0 0 var(--accent);}
+  .xref-check{flex:none; width:46px; display:flex; align-items:flex-start; justify-content:center; padding-top:13px; border:0; background:transparent; cursor:pointer;}
+  .xref-check::before{content:""; width:20px; height:20px; border-radius:50%; border:2px solid var(--text-dim); box-sizing:border-box;}
+  .xref-item.on .xref-check::before{border-color:var(--accent); background:var(--accent); box-shadow:inset 0 0 0 3px var(--bg);}
+  .xref-go{flex:1; min-width:0; display:block; text-align:left; padding:11px 12px 11px 0; border:0; background:transparent; color:var(--text); font-family:inherit; cursor:pointer;}
   .xref-ref{display:flex; justify-content:space-between; align-items:center; font-family:var(--font-ui); font-size:14px; font-weight:800; color:var(--accent); margin-bottom:4px;}
   .xref-ref span{color:var(--text-dim); font-weight:400; font-size:18px;}
   .xref-text{font-size:calc(var(--verse-font-size,16px) * .94); line-height:1.7;}
@@ -410,7 +415,7 @@
   :root[data-theme="black"] .toast, :root[data-theme="navy"] .toast{background:#1E2552; color:#F3EEE2; border:1px solid rgba(226,196,106,.45); box-shadow:0 6px 20px rgba(0,0,0,.45);}
 </style>
 
-<meta name="app-build" content="2026-12-06-1">
+<meta name="app-build" content="2026-12-06-2">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2108,6 +2113,22 @@ function openXrefSheet(items){
         return getChapterVerses(version, r.book, r.chapter).catch(function(){ return null; });
       })).then(function(chs){
         clear(body);
+        /* 관주 고르기·복사 (2026-12-06-2): 왼쪽 동그라미를 누르면 고르고, 본문 쪽을 누르면 그 구절로 간다 */
+        var vInfo = state.lfaFiles && state.lfaFiles[version];
+        var vLabel = vInfo ? labelForFile(vInfo.displayName) : version;
+        var copyRows = [];   /* {on, text} */
+        var copySel = el("button",{class:"btn btn-primary", style:"flex:1;", disabled:"disabled"},["📋 고른 관주 복사"]);
+        function refreshCopy(){
+          var n = copyRows.filter(function(c){ return c.on; }).length;
+          copySel.textContent = n ? "📋 고른 관주 복사 (" + n + ")" : "📋 고른 관주 복사";
+          if(n) copySel.removeAttribute("disabled"); else copySel.setAttribute("disabled","disabled");
+        }
+        function doCopy(rows){
+          rows = rows.filter(function(c){ return c.text; });
+          if(!rows.length) return;
+          copyText(rows.map(function(c){ return c.text; }).join("\n\n")).then(function(){ showToast("관주 " + rows.length + "개를 복사했어요"); });
+        }
+        copySel.addEventListener("click", function(){ doCopy(copyRows.filter(function(c){ return c.on; })); });
         refs.forEach(function(r, i){
           var vs = chs[i] || [];
           var last = r.endChapter === r.chapter ? r.endVerse : 999;
@@ -2117,20 +2138,32 @@ function openXrefSheet(items){
           var txt = pick.length ? pick.map(function(v){ return (pick.length > 1 ? v.v + " " : "") + v.text; }).join(" ") : "(이 번역본에는 없는 구절)";
           var verses = [];
           for(var n = r.verse; n <= Math.min(last, r.verse + 30); n++) verses.push(n);
-          body.appendChild(el("button",{class:"xref-item", onclick:function(){
+          var full = chs[i] ? (chs[i] || []).filter(function(v){ return v.v >= r.verse && v.v <= last; }) : [];
+          var row = {on:false, text: full.length ? full.map(function(v){ return v.text; }).join(" ") + " (" + xrefLabel(r) + " " + vLabel + ")" : ""};
+          copyRows.push(row);
+          var check = el("button",{class:"xref-check", "aria-label":"이 관주 고르기", onclick:function(){
+            row.on = !row.on; card.classList.toggle("on", row.on); refreshCopy();
+          }},[""]);
+          var go = el("button",{class:"xref-go", onclick:function(){
             backdrop.remove();
             goReading(r.book, r.chapter, r.verse, r.endChapter === r.chapter ? verses : null);
           }},[
             el("div",{class:"xref-ref"},[xrefLabel(r), el("span",{},["›"])]),
             el("div",{class:"xref-text" + (scriptClass(txt) ? " " + scriptClass(txt) : "")},[txt + (more ? " …" : "")])
-          ]));
+          ]);
+          var card = el("div",{class:"xref-item"},[check, go]);
+          body.appendChild(card);
         });
+        body.appendChild(el("div",{class:"row", style:"gap:8px; margin-top:4px;"},[
+          copySel,
+          el("button",{class:"btn", onclick:function(){ doCopy(copyRows); }},["전체 복사"])
+        ]));
       });
     }).catch(function(){
       clear(body);
       body.appendChild(el("div",{class:"study-msg"},["관주 자료를 받지 못했어요. 인터넷에 연결된 상태에서 한 번 열어 두면 그다음부터는 인터넷 없이도 볼 수 있어요."]));
     });
-  }, "관주를 누르면 그 구절로 갑니다 · 관련도 높은 5개 · 자료: OpenBible.info (CC-BY, TSK 바탕)");
+  }, "○를 눌러 고르면 복사할 수 있고, 구절을 누르면 그 구절로 갑니다 · 관련도 높은 5개 · 자료: OpenBible.info (CC-BY, TSK 바탕)");
 }
 
 var _barnesZipP = null, _barnesBooks = {};
@@ -4296,6 +4329,7 @@ var MANUAL_SECTIONS = [
   {title:"🔗 관주 · 📝 주석 보기", items:[
     "구절을 꾹 눌러 고르면 작업 창에 **말씀 연구: 🔗 관주 · 📝 주석**이 나옵니다.",
     "**🔗 관주**는 그 구절과 연결되는 다른 성경 구절을 **관련도가 높은 5개만** 골라 지금 읽는 번역본으로 보여 줍니다. 관주를 누르면 그 구절로 가고, 휴대폰의 **뒤로 가기**를 누르면 읽던 곳으로 돌아옵니다.",
+    "관주 왼쪽의 **○**를 누르면 그 관주가 골라지고, 아래 **📋 고른 관주 복사**로 복사됩니다. **전체 복사**는 5개를 모두 복사해요. 예: 본문 … (베드로전서 5:10 개역한글판).",
     "**📝 주석**은 앨버트 반즈(Albert Barnes)의 신약 주석입니다(영어). 본문을 먼저 묵상한 뒤 더 알고 싶을 때 펼쳐 보세요. 구약에는 주석이 없습니다.",
     "여러 절을 골랐으면 창 위의 절 단추(예: 8:28)를 눌러 절마다 볼 수 있어요.",
     "관주·주석은 처음 열 때 인터넷으로 한 번 받아 휴대폰에 보관합니다(주석은 약 5MB). 그다음부터는 **비행기 모드에서도** 열립니다.",

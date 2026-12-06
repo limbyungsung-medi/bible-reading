@@ -5,6 +5,8 @@
 var CACHE = "bible-reading-offline-v1";
 var APP_URL = new URL("./", self.location).href;              /* .../bible-reading/ */
 var JSZIP = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+var XREF_URL = new URL("xref.json", self.location).href;      /* 관주 (2026-12-06) */
+var BARNES_URL = new URL("barnes-nt.zip", self.location).href; /* Barnes 신약 주석 (2026-12-06) */
 var PRETENDARD_CSS = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css";
 
 self.addEventListener("install", function(event){
@@ -16,6 +18,8 @@ self.addEventListener("install", function(event){
     }));
     /* 본문 글꼴(프리텐다드): 글자 묶음 파일들까지 미리 받아 두어 비행기 안에서도 같은 글꼴로 보이게 */
     precacheCssWithFonts(cache, PRETENDARD_CSS).catch(function(){});
+    /* 관주 자료(약 0.5MB)도 미리 받아 둔다. 주석(barnes-nt.zip, 약 5MB)은 처음 열 때 받아 보관 */
+    fetch(XREF_URL, {cache:"reload"}).then(function(r){ if(r.ok) return cache.put(XREF_URL, r); }).catch(function(){});
     self.skipWaiting();
   })());
 });
@@ -80,6 +84,21 @@ self.addEventListener("fetch", function(event){
       var cached = await cache.match(APP_URL) || await cache.match(req, {ignoreSearch:true});
       if(cached) return cached;
       return net;   /* 보관본도 없으면(처음 설치 직후 등) 그냥 네트워크 결과 */
+    })());
+    return;
+  }
+
+  /* 1-1) 관주·주석 자료: 보관본이 있으면 바로 쓰고(비행기 모드), 없으면 받아서 보관.
+          자료가 바뀌면 sw.js의 CACHE 이름을 올려 새로 받게 한다. */
+  if(url.origin === self.location.origin && (url.href.split("?")[0] === XREF_URL || url.href.split("?")[0] === BARNES_URL)){
+    event.respondWith((async function(){
+      var cache = await caches.open(CACHE);
+      var key = url.href.split("?")[0];
+      var hit = await cache.match(key);
+      if(hit) return hit;
+      var r = await fetch(req);
+      if(r.ok) cache.put(key, r.clone());
+      return r;
     })());
     return;
   }

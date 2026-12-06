@@ -267,6 +267,19 @@
   .selection-bar .sb-vers::-webkit-scrollbar{display:none;}
   .selection-bar .sb-vers span{flex:none; font-size:12.5px; color:var(--text-dim); font-weight:700; margin-right:2px;}
   .selection-bar .sb-vers button{flex:none; padding:7px 12px; border-radius:100px; border:1.5px solid var(--ctrl-border); background:var(--ctrl-bg); color:var(--text); font-family:var(--font-ui); font-size:13.5px; font-weight:700; cursor:pointer;}
+  /* 관주·주석 창 (2026-12-06) */
+  .selection-bar .sb-study span{color:var(--accent);}
+  .study-body{margin-bottom:6px;}
+  .study-msg{font-size:14px; color:var(--text-dim); line-height:1.7; padding:8px 2px;}
+  .xref-item{display:block; width:100%; text-align:left; padding:11px 12px; margin-bottom:8px; border:1px solid var(--border); border-radius:12px; background:var(--bg); color:var(--text); font-family:inherit; cursor:pointer;}
+  .xref-ref{display:flex; justify-content:space-between; align-items:center; font-family:var(--font-ui); font-size:14px; font-weight:800; color:var(--accent); margin-bottom:4px;}
+  .xref-ref span{color:var(--text-dim); font-weight:400; font-size:18px;}
+  .xref-text{font-size:calc(var(--verse-font-size,16px) * .94); line-height:1.7;}
+  .barnes-text{font-size:15px; line-height:1.62; text-align:left; word-break:normal; overflow-wrap:break-word;}
+  .barnes-text p{margin:0 0 11px;}
+  .barnes-text b{color:var(--accent); font-weight:700;}
+  .barnes-link{display:inline-block; margin:2px 0; color:var(--accent); font-family:var(--font-ui); font-size:13.5px; font-weight:700; text-decoration:none;}
+  .study-foot{font-size:12px; color:var(--text-dim); margin-top:6px; line-height:1.6;}
   /* 다른 역본 보기 창 */
   .xver-tabs{display:flex; gap:6px; overflow-x:auto; margin:4px 0 12px; scrollbar-width:none;}
   .xver-tabs button{flex:none; padding:7px 12px; border-radius:100px; border:1.5px solid var(--ctrl-border); background:var(--ctrl-bg); color:var(--text); font-family:var(--font-ui); font-size:14px; font-weight:700; cursor:pointer;}
@@ -397,7 +410,7 @@
   :root[data-theme="black"] .toast, :root[data-theme="navy"] .toast{background:#1E2552; color:#F3EEE2; border:1px solid rgba(226,196,106,.45); box-shadow:0 6px 20px rgba(0,0,0,.45);}
 </style>
 
-<meta name="app-build" content="2026-12-05-1">
+<meta name="app-build" content="2026-12-06-1">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2034,6 +2047,159 @@ function saveAudioPos(){
 }
 document.addEventListener("visibilitychange", function(){ if(document.hidden) saveReadingPos(); });
 window.addEventListener("pagehide", saveReadingPos);
+
+/* ---------- 🔗 관주 · 📝 주석 (2026-12-06) ----------
+   관주: OpenBible.info 관주(TSK 바탕, CC-BY)에서 절마다 사용자 투표가 높은 5개만 골라 xref.json으로 넣었다.
+         관주는 구절 번호만 있는 자료라, 본문은 지금 읽는 번역본(예: 개역한글)으로 보여 준다.
+         한 번 받으면 휴대폰에 보관(sw.js)되어 비행기 모드에서도 열린다.
+   주석: Albert Barnes, Notes on the New Testament (1832~, 퍼블릭 도메인, CCEL판)를 책별로 묶은 barnes-nt.zip.
+         신약만 있다. 영어 자료라 처음 열 때 한 번만 받는다(약 5MB). */
+var _xrefP = null;
+function loadXref(){
+  if(!_xrefP){
+    _xrefP = fetch("xref.json").then(function(r){ if(!r.ok) throw new Error("xref"); return r.json(); }).then(function(j){ return j.x || {}; });
+    _xrefP.catch(function(){ _xrefP = null; });
+  }
+  return _xrefP;
+}
+function parseXref(s){
+  var parts = s.split("-"), a = parts[0].split(".").map(Number);
+  var r = {book:a[0], chapter:a[1], verse:a[2], endChapter:a[1], endVerse:a[2]};
+  if(parts[1]){ var z = parts[1].split(".").map(Number); if(z.length === 2){ r.endChapter = z[0]; r.endVerse = z[1]; } else { r.endVerse = z[0]; } }
+  return r;
+}
+function xrefLabel(r){
+  var b = bookByNum(r.book), s = (b ? b.ko : "") + " " + r.chapter + ":" + r.verse;
+  if(r.endChapter !== r.chapter) s += "-" + r.endChapter + ":" + r.endVerse;
+  else if(r.endVerse !== r.verse) s += "-" + r.endVerse;
+  return s;
+}
+/* 여러 절을 골랐을 때 위에 절 단추(탭)를 두고, 누른 절의 내용을 아래에 보여 주는 공통 창 */
+function openStudySheet(title, items, showFn, footnote){
+  var backdrop = el("div",{class:"modal-backdrop", onclick:function(e){ if(e.target===backdrop) backdrop.remove(); }});
+  var sheet = el("div",{class:"modal-sheet study-sheet"});
+  var b = bookByNum(items[0].book);
+  var head = el("h3",{style:"margin:0 0 6px;"},[title + " · " + (b ? b.ko : "") + " " + items[0].chapter + (items.length > 1 ? "장" : ":" + items[0].verse)]);
+  var tabs = el("div",{class:"xver-tabs"});
+  var body = el("div",{class:"study-body"},["불러오는 중…"]);
+  function pick(h){
+    Array.prototype.forEach.call(tabs.children, function(x){ x.classList.toggle("on", Number(x.dataset.v) === h.verse); });
+    clear(body); body.appendChild(el("div",{class:"study-msg"},["불러오는 중…"]));
+    sheet.scrollTop = 0;
+    showFn(h, body, backdrop);
+  }
+  items.forEach(function(h){ tabs.appendChild(el("button",{"data-v":String(h.verse), onclick:function(){ pick(h); }},[h.chapter + ":" + h.verse])); });
+  sheet.appendChild(head);
+  if(items.length > 1) sheet.appendChild(tabs);
+  sheet.appendChild(body);
+  if(footnote) sheet.appendChild(el("div",{class:"study-foot"},[footnote]));
+  sheet.appendChild(el("button",{class:"btn", style:"width:100%; margin-top:10px;", onclick:function(){ backdrop.remove(); }},["닫기"]));
+  backdrop.appendChild(sheet); document.body.appendChild(backdrop);
+  pick(items[0]);
+}
+function openXrefSheet(items){
+  openStudySheet("🔗 관주", items, function(h, body, backdrop){
+    var version = state.version;
+    loadXref().then(function(x){
+      var raw = ((x[h.book] || {})[h.chapter] || {})[h.verse];
+      if(!raw){ clear(body); body.appendChild(el("div",{class:"study-msg"},["이 절에는 관주가 없어요."])); return; }
+      var refs = raw.split(" ").map(parseXref);
+      return Promise.all(refs.map(function(r){
+        return getChapterVerses(version, r.book, r.chapter).catch(function(){ return null; });
+      })).then(function(chs){
+        clear(body);
+        refs.forEach(function(r, i){
+          var vs = chs[i] || [];
+          var last = r.endChapter === r.chapter ? r.endVerse : 999;
+          var pick = vs.filter(function(v){ return v.v >= r.verse && v.v <= last; });
+          var more = pick.length > 4 || r.endChapter !== r.chapter;
+          pick = pick.slice(0, 4);
+          var txt = pick.length ? pick.map(function(v){ return (pick.length > 1 ? v.v + " " : "") + v.text; }).join(" ") : "(이 번역본에는 없는 구절)";
+          var verses = [];
+          for(var n = r.verse; n <= Math.min(last, r.verse + 30); n++) verses.push(n);
+          body.appendChild(el("button",{class:"xref-item", onclick:function(){
+            backdrop.remove();
+            goReading(r.book, r.chapter, r.verse, r.endChapter === r.chapter ? verses : null);
+          }},[
+            el("div",{class:"xref-ref"},[xrefLabel(r), el("span",{},["›"])]),
+            el("div",{class:"xref-text" + (scriptClass(txt) ? " " + scriptClass(txt) : "")},[txt + (more ? " …" : "")])
+          ]));
+        });
+      });
+    }).catch(function(){
+      clear(body);
+      body.appendChild(el("div",{class:"study-msg"},["관주 자료를 받지 못했어요. 인터넷에 연결된 상태에서 한 번 열어 두면 그다음부터는 인터넷 없이도 볼 수 있어요."]));
+    });
+  }, "관주를 누르면 그 구절로 갑니다 · 관련도 높은 5개 · 자료: OpenBible.info (CC-BY, TSK 바탕)");
+}
+
+var _barnesZipP = null, _barnesBooks = {};
+function loadBarnesBook(bookNum){
+  if(_barnesBooks[bookNum]) return Promise.resolve(_barnesBooks[bookNum]);
+  if(!_barnesZipP){
+    _barnesZipP = fetch("barnes-nt.zip").then(function(r){ if(!r.ok) throw new Error("barnes"); return r.arrayBuffer(); })
+      .then(function(buf){ return JSZip.loadAsync(buf); });
+    _barnesZipP.catch(function(){ _barnesZipP = null; });
+  }
+  return _barnesZipP.then(function(zip){
+    var f = zip.file(bookNum + ".json");
+    return f ? f.async("string").then(JSON.parse) : {};
+  }).then(function(j){ _barnesBooks[bookNum] = j; return j; });
+}
+var BARNES_ABBR = {"Mt":40,"Mr":41,"Mk":41,"Lu":42,"Joh":43,"John":43,"Ac":44,"Act":44,"Ro":45,"Rom":45,"1 Co":46,"1Co":46,"2 Co":47,"2Co":47,
+  "Ga":48,"Gal":48,"Eph":49,"Php":50,"Col":51,"1 Th":52,"2 Th":53,"1 Ti":54,"1Ti":54,"2 Ti":55,"Tit":56,"Phm":57,"Heb":58,"Jas":59,
+  "1 Pe":60,"2 Pe":61,"1 Jo":62,"2 Jo":63,"3 Jo":64,"Jude":65,"Re":66};
+/* Barnes 본문 한 문단 → 화면 요소. "See Barnes on "Mt 1:22"" 같은 참조는 눌러서 그 절의 주석을 볼 수 있게 */
+function barnesPara(p, goRef){
+  var node = el("p",{});
+  var lemma = /^([A-Z][^.?!]{0,70}[.?!])\s+/.exec(p);
+  if(lemma && !/^(Verse|Ver|Verses)\b/.test(lemma[1])){ node.appendChild(el("b",{},[lemma[1]])); node.appendChild(document.createTextNode(" ")); p = p.slice(lemma[0].length); }
+  var re = /See Barnes (?:on )?["“]((\d ?)?[A-Za-z]+) (\d+):(\d+)[^"”]*["”]/g, m, last = 0;
+  while((m = re.exec(p))){
+    var bk = BARNES_ABBR[m[1]];
+    if(!bk) continue;
+    node.appendChild(document.createTextNode(p.slice(last, m.index)));
+    (function(bk, c, v, label){
+      node.appendChild(el("a",{class:"barnes-link", href:"#", onclick:function(e){ e.preventDefault(); goRef(bk, c, v); }},[label]));
+    })(bk, Number(m[3]), Number(m[4]), "→ " + (bookByNum(bk) || {}).ko + " " + m[3] + ":" + m[4] + " 주석 보기");
+    last = m.index + m[0].length;
+  }
+  node.appendChild(document.createTextNode(p.slice(last)));
+  return node;
+}
+function showBarnesInto(body, bookNum, chapter, verse, backTo){
+  clear(body); body.appendChild(el("div",{class:"study-msg"},["주석을 여는 중… (처음 한 번은 자료를 받느라 몇 초 걸려요)"]));
+  loadBarnesBook(bookNum).then(function(j){
+    var t = ((j || {})[chapter] || {})[verse];
+    clear(body);
+    var b = bookByNum(bookNum);
+    if(backTo){
+      body.appendChild(el("button",{class:"btn", style:"margin-bottom:10px;", onclick:function(){ showBarnesInto(body, backTo.book, backTo.chapter, backTo.verse, null); }},["‹ " + (bookByNum(backTo.book) || {}).ko + " " + backTo.chapter + ":" + backTo.verse + " 주석으로"]));
+      body.appendChild(el("div",{class:"xref-ref", style:"margin-bottom:6px;"},[(b ? b.ko : "") + " " + chapter + ":" + verse]));
+    }
+    if(!t){ body.appendChild(el("div",{class:"study-msg"},["이 절에는 Barnes 주석이 따로 없어요."])); return; }
+    var paras = t.split("\n").map(function(p){ return p.replace(/^(Verse|Ver|Verses)\s+[\d,\- ]+\.\s*/, ""); }).filter(function(p){ return p.trim(); });
+    if(!paras.length){ paras = t.split("\n"); }
+    var wrap = el("div",{class:"barnes-text", lang:"en"});
+    paras.forEach(function(p){
+      wrap.appendChild(barnesPara(p, function(bk, c, v){ showBarnesInto(body, bk, c, v, backTo || {book:bookNum, chapter:chapter, verse:verse}); }));
+    });
+    body.appendChild(wrap);
+  }).catch(function(){
+    clear(body);
+    body.appendChild(el("div",{class:"study-msg"},["주석 자료를 받지 못했어요. 인터넷에 연결된 상태에서 한 번 열어 두면 그다음부터는 인터넷 없이도 볼 수 있어요."]));
+  });
+}
+function openBarnesSheet(items){
+  if(items[0].book < 40){
+    showToast("Barnes 주석은 신약(마태복음~요한계시록)만 들어 있어요");
+    return;
+  }
+  openStudySheet("📝 주석", items, function(h, body){
+    showBarnesInto(body, h.book, h.chapter, h.verse, null);
+  }, "Albert Barnes, Notes on the New Testament (1832~, 영어 · 퍼블릭 도메인)");
+}
+
 function goStartScreen(){
   var p = lsGet(LS_LASTPOS, null);
   if(getStartScreen() === "resume" && p && p.book && p.chapter && bookByNum(p.book)){
@@ -2943,6 +3109,12 @@ function renderReading(){
       }),
       act("📖", "암송구절", function(){ sendToAmsong(items); }),
       act("✕", "선택 해제", clearSelection)
+    ]));
+    /* 말씀 연구: 🔗 관주 · 📝 주석 (2026-12-06) */
+    selBar.appendChild(el("div",{class:"sb-vers sb-study"},[
+      el("span",{},["말씀 연구"]),
+      el("button",{onclick:function(){ openXrefSheet(items); }},["🔗 관주"]),
+      el("button",{onclick:function(){ openBarnesSheet(items); }},["📝 주석 (영어)"])
     ]));
     var vers = otherVersions();
     if(vers.length){
@@ -4120,6 +4292,14 @@ var MANUAL_SECTIONS = [
     "하이라이트나 복사를 해도 **선택은 그대로 남아** 있어서, 하이라이트하고 이어서 복사하거나 그 반대로 할 수 있어요. 선택은 **✕ 선택 해제**를 누르거나 **다른 장으로 넘어가면** 풀립니다.",
     "작업 창 아래의 **다른 역본**(개역한글 · 새번역 · 현대어성경 · NIV)을 누르면 고른 구절을 그 역본으로 바로 볼 수 있고, 그 역본으로 복사도 됩니다.",
     "하이라이트한 구절은 **⋯ → ⭐ 하이라이트 모아보기**에서 모아 보고 메모를 적을 수 있어요."
+  ]},
+  {title:"🔗 관주 · 📝 주석 보기", items:[
+    "구절을 꾹 눌러 고르면 작업 창에 **말씀 연구: 🔗 관주 · 📝 주석**이 나옵니다.",
+    "**🔗 관주**는 그 구절과 연결되는 다른 성경 구절을 **관련도가 높은 5개만** 골라 지금 읽는 번역본으로 보여 줍니다. 관주를 누르면 그 구절로 가고, 휴대폰의 **뒤로 가기**를 누르면 읽던 곳으로 돌아옵니다.",
+    "**📝 주석**은 앨버트 반즈(Albert Barnes)의 신약 주석입니다(영어). 본문을 먼저 묵상한 뒤 더 알고 싶을 때 펼쳐 보세요. 구약에는 주석이 없습니다.",
+    "여러 절을 골랐으면 창 위의 절 단추(예: 8:28)를 눌러 절마다 볼 수 있어요.",
+    "관주·주석은 처음 열 때 인터넷으로 한 번 받아 휴대폰에 보관합니다(주석은 약 5MB). 그다음부터는 **비행기 모드에서도** 열립니다.",
+    "자료 출처: 관주 OpenBible.info(CC-BY, Treasury of Scripture Knowledge 바탕) · 주석 Albert Barnes, Notes on the New Testament(퍼블릭 도메인)."
   ]},
   {title:"📖 암송 구절로 보내기", items:[
     "외우고 싶은 구절을 꾹 눌러 고른 뒤, 아래 작업 창의 **📖 암송구절**을 누르세요.",

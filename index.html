@@ -281,7 +281,8 @@
   .xref-ref span{color:var(--text-dim); font-weight:400; font-size:18px;}
   .xref-text{font-size:calc(var(--verse-font-size,16px) * .94); line-height:1.7;}
   .barnes-text{font-size:15px; line-height:1.62; text-align:left; word-break:normal; overflow-wrap:break-word;}
-  .barnes-text p{margin:0 0 11px;}
+  .barnes-text p{margin:0 0 11px; padding:2px 0 2px 10px; border-left:3px solid transparent; border-radius:2px; cursor:pointer; -webkit-user-select:text; user-select:text;}
+  .barnes-text p.on{border-left-color:var(--accent); background:rgba(212,175,55,.10);}
   .barnes-text b{color:var(--accent); font-weight:700;}
   .barnes-link{display:inline-block; margin:2px 0; color:var(--accent); font-family:var(--font-ui); font-size:13.5px; font-weight:700; text-decoration:none;}
   .study-foot{font-size:12px; color:var(--text-dim); margin-top:6px; line-height:1.6;}
@@ -415,7 +416,7 @@
   :root[data-theme="black"] .toast, :root[data-theme="navy"] .toast{background:#1E2552; color:#F3EEE2; border:1px solid rgba(226,196,106,.45); box-shadow:0 6px 20px rgba(0,0,0,.45);}
 </style>
 
-<meta name="app-build" content="2026-12-06-2">
+<meta name="app-build" content="2026-12-07-1">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2214,10 +2215,37 @@ function showBarnesInto(body, bookNum, chapter, verse, backTo){
     var paras = t.split("\n").map(function(p){ return p.replace(/^(Verse|Ver|Verses)\s+[\d,\- ]+\.\s*/, ""); }).filter(function(p){ return p.trim(); });
     if(!paras.length){ paras = t.split("\n"); }
     var wrap = el("div",{class:"barnes-text", lang:"en"});
+    /* 주석 복사 (2026-12-07): 문단을 누르면 골라지고(금색 띠), 아래 단추로 고른 문단 또는 전체를 복사 */
+    var srcLabel = "(Barnes 주석, " + (b ? b.ko : "") + " " + chapter + ":" + verse + ")";
+    var pRows = [];
+    var copySel = el("button",{class:"btn btn-primary", style:"flex:1;", disabled:"disabled"},["📋 고른 문단 복사"]);
+    function refreshCopy(){
+      var n = pRows.filter(function(r){ return r.on; }).length;
+      copySel.textContent = n ? "📋 고른 문단 복사 (" + n + ")" : "📋 고른 문단 복사";
+      if(n) copySel.removeAttribute("disabled"); else copySel.setAttribute("disabled","disabled");
+    }
+    function doCopy(rows){
+      if(!rows.length) return;
+      copyText(rows.map(function(r){ return r.node.textContent.replace(/→ [^→]*주석 보기/g, "").replace(/\s+/g, " ").trim(); }).join("\n\n") + "\n" + srcLabel)
+        .then(function(){ showToast(rows.length === pRows.length ? "주석을 복사했어요" : "주석 " + rows.length + "문단을 복사했어요"); });
+    }
+    copySel.addEventListener("click", function(){ doCopy(pRows.filter(function(r){ return r.on; })); });
     paras.forEach(function(p){
-      wrap.appendChild(barnesPara(p, function(bk, c, v){ showBarnesInto(body, bk, c, v, backTo || {book:bookNum, chapter:chapter, verse:verse}); }));
+      var node = barnesPara(p, function(bk, c, v){ showBarnesInto(body, bk, c, v, backTo || {book:bookNum, chapter:chapter, verse:verse}); });
+      var row = {on:false, node:node};
+      node.addEventListener("click", function(e){
+        if(e.target.closest && e.target.closest("a")) return;
+        if(window.getSelection && String(window.getSelection()).length) return;
+        row.on = !row.on; node.classList.toggle("on", row.on); refreshCopy();
+      });
+      pRows.push(row);
+      wrap.appendChild(node);
     });
     body.appendChild(wrap);
+    body.appendChild(el("div",{class:"row", style:"gap:8px; margin-top:4px;"},[
+      copySel,
+      el("button",{class:"btn", onclick:function(){ doCopy(pRows); }},["주석 전체 복사"])
+    ]));
   }).catch(function(){
     clear(body);
     body.appendChild(el("div",{class:"study-msg"},["주석 자료를 받지 못했어요. 인터넷에 연결된 상태에서 한 번 열어 두면 그다음부터는 인터넷 없이도 볼 수 있어요."]));
@@ -2230,7 +2258,7 @@ function openBarnesSheet(items){
   }
   openStudySheet("📝 주석", items, function(h, body){
     showBarnesInto(body, h.book, h.chapter, h.verse, null);
-  }, "Albert Barnes, Notes on the New Testament (1832~, 영어 · 퍼블릭 도메인)");
+  }, "문단을 누르면 골라져 복사할 수 있어요 · Albert Barnes, Notes on the New Testament (1832~, 영어 · 퍼블릭 도메인)");
 }
 
 function goStartScreen(){
@@ -4331,6 +4359,7 @@ var MANUAL_SECTIONS = [
     "**🔗 관주**는 그 구절과 연결되는 다른 성경 구절을 **관련도가 높은 5개만** 골라 지금 읽는 번역본으로 보여 줍니다. 관주를 누르면 그 구절로 가고, 휴대폰의 **뒤로 가기**를 누르면 읽던 곳으로 돌아옵니다.",
     "관주 왼쪽의 **○**를 누르면 그 관주가 골라지고, 아래 **📋 고른 관주 복사**로 복사됩니다. **전체 복사**는 5개를 모두 복사해요. 예: 본문 … (베드로전서 5:10 개역한글판).",
     "**📝 주석**은 앨버트 반즈(Albert Barnes)의 신약 주석입니다(영어). 본문을 먼저 묵상한 뒤 더 알고 싶을 때 펼쳐 보세요. 구약에는 주석이 없습니다.",
+    "주석의 문단을 누르면 금색 띠로 골라지고, 아래 **📋 고른 문단 복사**로 그 문단만 복사됩니다. **주석 전체 복사**는 그 절의 주석을 모두 복사해요. 끝에 (Barnes 주석, 요한복음 3:16)처럼 출처가 붙습니다.",
     "여러 절을 골랐으면 창 위의 절 단추(예: 8:28)를 눌러 절마다 볼 수 있어요.",
     "관주·주석은 처음 열 때 인터넷으로 한 번 받아 휴대폰에 보관합니다(주석은 약 5MB). 그다음부터는 **비행기 모드에서도** 열립니다.",
     "자료 출처: 관주 OpenBible.info(CC-BY, Treasury of Scripture Knowledge 바탕) · 주석 Albert Barnes, Notes on the New Testament(퍼블릭 도메인)."

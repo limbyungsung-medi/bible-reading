@@ -423,7 +423,7 @@
   :root[data-theme="black"] .toast, :root[data-theme="navy"] .toast{background:#1E2552; color:#F3EEE2; border:1px solid rgba(226,196,106,.45); box-shadow:0 6px 20px rgba(0,0,0,.45);}
 </style>
 
-<meta name="app-build" content="2026-12-10-1">
+<meta name="app-build" content="2026-12-15-1">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2416,7 +2416,31 @@ function useDefaultVersion(){
   if(pick){ state.version = pick; $versionSelect.value = pick; }
 }
 
+/* 번역본을 바꿀 때: 보던 절의 위치와 골라 둔 절(흰 바탕 선택)을 그대로 이어 간다 (2026-12-15)
+   — 예전에는 다시 그리면서 1절로 올라가고 선택도 풀렸음 */
+function rememberReadingView(){
+  if(state.screen !== "reading") return;
+  var top = topVisibleVerse(), dy = 0;
+  var row = top ? document.querySelector('main .verse-row[data-v="' + top + '"]') : null;
+  if(row){
+    var h = document.querySelector("header"), ph = document.querySelector(".par-head");
+    var off = (h && !document.body.classList.contains("immersive") ? h.getBoundingClientRect().bottom : 0) + (ph ? ph.offsetHeight : 0);
+    dy = row.getBoundingClientRect().top - off;
+  }
+  state._keepView = {book:state.book, chapter:state.chapter, top:top, dy:dy,
+    sel: Array.prototype.map.call(document.querySelectorAll("main .verse-row.sel"), function(r){ return Number(r.getAttribute("data-v")); })};
+}
+function applyKeepView(){
+  var k = state._keepView; state._keepView = null;
+  if(!k || k.book !== state.book || k.chapter !== state.chapter || !k.top) return;
+  var row = document.querySelector('main .verse-row[data-v="' + k.top + '"]');
+  if(!row) return;
+  var h = document.querySelector("header"), ph = document.querySelector(".par-head");
+  var off = (h && !document.body.classList.contains("immersive") ? h.offsetHeight : 0) + (ph ? ph.offsetHeight : 0);
+  window.scrollTo(0, Math.max(0, row.getBoundingClientRect().top + window.pageYOffset - off - (k.dy || 0)));
+}
 $versionSelect.addEventListener("change", function(){
+  rememberReadingView();
   state.version = $versionSelect.value;
   render();
 });
@@ -3298,6 +3322,7 @@ function renderReading(){
     });
     parSelect.value = parVersion;
     parSelect.addEventListener("change", function(){
+      rememberReadingView();
       lsSet(LS_PARALLEL, {on:true, version:parSelect.value});
       render();
     });
@@ -3344,7 +3369,9 @@ function renderReading(){
     verses.forEach(function(v){
       var isTarget = state.targetVerses ? state.targetVerses.indexOf(v.v) >= 0 : (state.targetVerse && v.v === state.targetVerse);
       var marked = isHighlighted(state.book, state.chapter, v.v);
-      var row = el("div",{class:"verse-row"+(parOn?" parallel":"")+(!parOn && scriptClass(v.text) ? " " + scriptClass(v.text) : "")+(isTarget?" highlight":"")+(marked?" user-mark":"")+(isPinned(state.book, state.chapter, v.v)?" pinned":""), "data-v":String(v.v)});
+      var keepSel = state._keepView && state._keepView.book === state.book && state._keepView.chapter === state.chapter && state._keepView.sel.indexOf(v.v) >= 0;
+      var row = el("div",{class:"verse-row"+(parOn?" parallel":"")+(!parOn && scriptClass(v.text) ? " " + scriptClass(v.text) : "")+(isTarget?" highlight":"")+(marked?" user-mark":"")+(isPinned(state.book, state.chapter, v.v)?" pinned":"")+(keepSel?" sel":""), "data-v":String(v.v)});
+      if(keepSel) selected[v.v] = v.text;
       var btnHolder = row;
       if(parOn){
         var left = el("div",{class:"par-col left" + " " + (scriptClass(v.text) || "latin")},[
@@ -3479,6 +3506,8 @@ function renderReading(){
     }
     /* 제목줄의 "지금 절 / 끝 절" 표시 */
     state._lastVerse = {key: state.book + "|" + state.chapter, v: verses.length ? verses[verses.length-1].v : 0};
+    if(Object.keys(selected).length) refreshSelBar();
+    applyKeepView();
     applyRestoreScroll();
     updateVersePos();
   });

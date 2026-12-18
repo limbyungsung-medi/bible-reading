@@ -203,6 +203,10 @@
   .verse-row.parallel .par-col .par-missing{display:inline; color:var(--text-dim); font-size:12px;}
   .verse-row.parallel .par-actions{display:inline; margin-left:2px;}
   .par-toggle{font-size:12.5px; padding:5px 10px; border-radius:100px; border:1.5px solid var(--ctrl-border); background:var(--ctrl-bg); color:var(--text); font-weight:700; cursor:pointer; white-space:nowrap;}
+  /* ⇆ 대조 버튼: 옆의 절 번호(31/40)와 같은 크기의 두 줄 단추 — 켜지면 금색으로 채워지고 "끄기"로 바뀐다 */
+  .crumbs .crumb-par{flex:none; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; min-width:44px; padding:2px 9px; border-radius:10px; line-height:1.1; font-family:var(--font-ui);}
+  .crumbs .crumb-par b{font-size:15px; font-weight:800;}
+  .crumbs .crumb-par i{font-style:normal; font-size:12.5px; font-weight:800;}
   .par-toggle.on{background:var(--accent); border-color:var(--accent); color:var(--on-accent);}
   .theme-row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; margin-bottom:12px;}
   .theme-row .label{font-size:13px; font-weight:600;}
@@ -423,7 +427,7 @@
   :root[data-theme="black"] .toast, :root[data-theme="navy"] .toast{background:#1E2552; color:#F3EEE2; border:1px solid rgba(226,196,106,.45); box-shadow:0 6px 20px rgba(0,0,0,.45);}
 </style>
 
-<meta name="app-build" content="2026-12-15-1">
+<meta name="app-build" content="2026-12-18-1">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2015,6 +2019,14 @@ function updateCrumbs(){
         state._vpEl = vp;
         parts.push(vp);
         setTimeout(updateVersePos, 0);
+        /* ⇆ 대조 켜기/끄기: 장 중간을 읽다가도 1절(맨 위)로 올라가지 않고 바로 누를 수 있게
+           절 번호 바로 오른쪽(헤더 안, 늘 보이는 자리)에 둔다 (2026-12-18). 번역본이 2개 이상일 때만 */
+        if(Object.keys(state.lfaFiles).length > 1){
+          var parNow = isParallelOn();
+          parts.push(el("button",{class:"par-toggle crumb-par" + (parNow ? " on" : ""),
+            title: parNow ? "대조 보기 끄기" : "두 번역본을 나란히 대조해서 보기",
+            onclick:function(){ toggleParallel(); }},[el("b",{},["⇆"]), el("i",{},[parNow ? "끄기" : "대조"])]));
+        }
       } else {
         parts.push(el("span",{},[state.chapter+"장"]));
       }
@@ -2414,6 +2426,20 @@ function useDefaultVersion(){
   /* 개역개정이 없으면(무료 성경으로 시작한 경우 등) 개역한글판 */
   for(var h=0;h<keys.length && !pick;h++){ if(keys[h].toLowerCase() === "korhrv") pick = keys[h]; }
   if(pick){ state.version = pick; $versionSelect.value = pick; }
+}
+
+/* 대조 보기 켜짐 여부 / 켜고 끄기 — 켜고 끌 때도 보던 절 위치와 골라 둔 절을 그대로 이어 간다 (2026-12-18) */
+function isParallelOn(){
+  var par = lsGet(LS_PARALLEL, {on:false, version:null}) || {};
+  return !!par.on && Object.keys(state.lfaFiles).length > 1;
+}
+function toggleParallel(){
+  if(Object.keys(state.lfaFiles).length < 2){ showToast("대조하려면 번역본이 2개 이상 있어야 해요"); return; }
+  var par = lsGet(LS_PARALLEL, {on:false, version:null}) || {};
+  var on = isParallelOn();
+  rememberReadingView();
+  lsSet(LS_PARALLEL, {on:!on, version:pickParallelVersion(par.version)});
+  render();
 }
 
 /* 번역본을 바꿀 때: 보던 절의 위치와 골라 둔 절(흰 바탕 선택)을 그대로 이어 간다 (2026-12-15)
@@ -3155,11 +3181,6 @@ function renderReading(){
   var parVersion = pickParallelVersion(par.version);
   var head = el("div",{class:"row reading-head", style:"justify-content:space-between; margin-bottom:4px; gap:8px; flex-wrap:wrap;"},[
     el("div",{style:"font-weight:700; font-size:16px;"},[book.ko + " " + state.chapter + "장" + (state.targetVerse ? (" " + targetLabel() + "절") : "")]),
-    el("button",{class:"par-toggle" + (parOn ? " on" : ""), title:"두 번역본을 나란히 대조해서 보기", onclick:function(){
-      if(Object.keys(state.lfaFiles).length < 2){ showToast("대조하려면 번역본이 2개 이상 있어야 해요"); return; }
-      lsSet(LS_PARALLEL, {on:!parOn, version:parVersion});
-      render();
-    }},[parOn ? "⇆ 대조 끄기" : "⇆ 대조"]),
     (function(){
       var chip = el("button",{class:"pin-chip", title:"듣는 중에 📌 표시한 구절 다시 보기", onclick:function(){ openPinsModal(); }},[""]);
       state._pinChipEl = chip;
@@ -4512,10 +4533,10 @@ var MANUAL_SECTIONS = [
     "결과를 누르면 그 구절로 바로 이동합니다."
   ]},
   {title:"⇆ 두 번역본 대조해서 보기", items:[
-    "본문 위쪽의 **⇆ 대조** 버튼을 누르면 화면이 왼쪽·오른쪽 반반으로 나뉘어 두 번역본이 나란히 나옵니다(예: 왼쪽 개역개정, 오른쪽 NIV).",
+    "맨 위 절 번호(예: 31/40) 바로 오른쪽의 **⇆ 대조** 버튼을 누르면(장 중간을 읽다가도 바로 누를 수 있어요) 화면이 왼쪽·오른쪽 반반으로 나뉘어 두 번역본이 나란히 나옵니다(예: 왼쪽 개역개정, 오른쪽 NIV).",
     "절마다 가로 구분선이 있어서, 한쪽 절이 길어도 같은 절끼리 같은 줄에서 시작합니다.",
     "오른쪽 맨 위의 번역본 칸을 눌러 대조할 번역본을 바꿀 수 있고, 왼쪽은 화면 맨 위 번역본 칸에서 바꿉니다.",
-    "다시 **⇆ 대조 끄기**를 누르면 한 번역본만 보는 화면으로 돌아옵니다. 마지막 설정은 기억됩니다."
+    "같은 자리의 **⇆ 대조 끄기**를 누르면 한 번역본만 보는 화면으로 돌아옵니다. 켜고 끌 때 읽던 절 위치와 골라 둔 절은 그대로 있고, 마지막 설정은 기억됩니다."
   ]},
   {title:"📖 성경 번역본 바꾸기", items:[
     "위쪽의 번역본 칸(예: **개역개정**)을 누르면 개역한글판, 새번역, 쉬운성경, 영어 성경 등으로 바꿀 수 있습니다.",

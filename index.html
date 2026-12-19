@@ -427,7 +427,7 @@
   :root[data-theme="black"] .toast, :root[data-theme="navy"] .toast{background:#1E2552; color:#F3EEE2; border:1px solid rgba(226,196,106,.45); box-shadow:0 6px 20px rgba(0,0,0,.45);}
 </style>
 
-<meta name="app-build" content="2026-12-18-1">
+<meta name="app-build" content="2026-12-19-1">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -641,8 +641,23 @@ window.__planDebug = { plans: READING_PLANS, clearCache: function(){ _planCache 
 function getPlan(){ var p = lsGet(LS_PLAN, null); return (p && (p.type === "5" || p.type === "6")) ? p : {type:"off"}; }
 function setPlanType(type){
   var cur = getPlan();
-  if(type !== "5" && type !== "6"){ lsSet(LS_PLAN, {type:"off"}); return; }
+  if(type !== "5" && type !== "6"){ lsSet(LS_PLAN, {type:"off"}); exportPlanSched(); return; }
   lsSet(LS_PLAN, {type:type, since: cur.type !== "off" && cur.since ? cur.since : planToday()});
+  exportPlanSched();
+}
+/* 기도앱(같은 주소)이 "오늘이 통독하는 날인가"를 알 수 있도록 읽는 날 목록을 남겨 둔다.
+   {type, at, years:{2026:"0102,0105,…"}} — 쉬는 날(주일·공휴일 등)은 빠져 있다 */
+function exportPlanSched(){
+  try{
+    var p = getPlan(), out = {type:p.type, at:Date.now(), years:{}};
+    if(p.type !== "off"){
+      var y = Number(planToday().slice(0,4));
+      [y, y+1].forEach(function(yy){ var ds = planDays(yy, p.type); if(ds) out.years[yy] = ds.filter(function(d){ return d.chapters.length; }).map(function(d){ return d.date.slice(5).replace("-",""); }).join(","); });
+    }
+    var old = lsGet("bible_plan_sched_v1", null);
+    if(old && old.type === out.type && JSON.stringify(old.years) === JSON.stringify(out.years)) return;
+    lsSet("bible_plan_sched_v1", out);
+  }catch(e){}
 }
 function planToday(){ return window.__planToday || todayStr(); }
 var _planCache = {};
@@ -5189,6 +5204,7 @@ if(!ENV.isInApp && !ENV.isStandalone && ENV.isAndroid && $installBtn){
   }, 3000);
 }
 
+try{ exportPlanSched(); }catch(e){}
 (async function boot(){
   var result = await silentRestoreConnection();
   if(result.status === "granted"){

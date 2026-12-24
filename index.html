@@ -310,6 +310,22 @@
   .fontsize-row .controls span{font-size:13px; font-weight:600; min-width:38px; text-align:center;}
   .audio-bar{position:fixed; left:0; right:0; bottom:0; z-index:6; background:var(--surface); border-top:1px solid var(--border); padding:10px 14px; display:flex; align-items:center; gap:10px; max-width:720px; margin:0 auto;}
   .audio-bar audio{flex:1; height:32px; min-width:0;}
+  /* MP3 재생 줄: 위 = 폭 전체 위치 막대, 아래 = ▶ · 지금 절 · 속도 · 따라 읽기 · 표시 */
+  .audio-bar.mp3-bar{flex-direction:column; align-items:stretch; gap:4px; padding:4px 14px 10px;}
+  .mp3-bar audio{display:none;}
+  .mp3-seekrow{display:flex; align-items:center; gap:8px;}
+  .mp3-t{flex:none; min-width:36px; text-align:center; font-family:var(--font-ui); font-size:12.5px; font-weight:700; color:var(--text-dim); font-variant-numeric:tabular-nums;}
+  .mp3-seekwrap{flex:1; min-width:0; position:relative; display:flex; align-items:center; height:32px;}
+  .mp3-seek{-webkit-appearance:none; appearance:none; width:100%; height:32px; margin:0; background:transparent; cursor:pointer; touch-action:none;}
+  .mp3-seek:focus{outline:none;}
+  .mp3-seek::-webkit-slider-runnable-track{height:6px; border-radius:3px; background:linear-gradient(to right, var(--accent) var(--pct,0%), var(--ctrl-border) var(--pct,0%));}
+  .mp3-seek::-moz-range-track{height:6px; border-radius:3px; background:linear-gradient(to right, var(--accent) var(--pct,0%), var(--ctrl-border) var(--pct,0%));}
+  .mp3-seek::-webkit-slider-thumb{-webkit-appearance:none; appearance:none; width:20px; height:20px; margin-top:-7px; border-radius:50%; border:0; background:var(--accent); box-shadow:0 0 0 4px var(--accent-soft), 0 1px 3px rgba(0,0,0,.35);}
+  .mp3-seek::-moz-range-thumb{width:20px; height:20px; border-radius:50%; border:0; background:var(--accent); box-shadow:0 0 0 4px var(--accent-soft);}
+  .mp3-bubble{display:none; position:absolute; bottom:34px; transform:translateX(-50%); padding:5px 10px; border-radius:9px; background:var(--accent); color:var(--on-accent); font-family:var(--font-ui); font-size:14px; font-weight:800; white-space:nowrap; pointer-events:none; box-shadow:0 4px 12px rgba(0,0,0,.35);}
+  .mp3-row{display:flex; align-items:center; gap:10px;}
+  .mp3-play{font-size:16px; letter-spacing:-2px;}
+  body:has(.mp3-bar) main{padding-bottom:140px;}
   /* 오디오 "따라 읽기" 켜기/끄기 버튼 */
   .follow-btn{flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; min-width:52px; padding:4px 6px; border-radius:10px; border:1.5px solid var(--ctrl-border); background:var(--ctrl-bg); color:var(--text-dim); font-size:10.5px; font-weight:700; line-height:1.1; cursor:pointer;}
   .follow-btn .ic{font-size:17px; line-height:1;}
@@ -427,7 +443,7 @@
   :root[data-theme="black"] .toast, :root[data-theme="navy"] .toast{background:#1E2552; color:#F3EEE2; border:1px solid rgba(226,196,106,.45); box-shadow:0 6px 20px rgba(0,0,0,.45);}
 </style>
 
-<meta name="app-build" content="2026-12-19-1">
+<meta name="app-build" content="2026-12-22-1">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3603,10 +3619,9 @@ function renderReading(){
         }
         if(shouldAutoplay){ var pp = audio.play(); if(pp && pp.catch) pp.catch(function(){}); }
       }
-      var bar = el("div",{class:"audio-bar"});
+      var bar = el("div",{class:"audio-bar mp3-bar"});
       bar.appendChild(audio); /* 오디오는 화면이 바뀌어도 하나를 계속 쓴다(옮겨 붙이기만 함) */
-      bar.appendChild(setupAudioFollow(audio, audioFile, forBook, forChapter));
-      bar.appendChild(makePinBtn());
+      buildMp3Controls(bar, audio, forBook, forChapter, setupAudioFollow(audio, audioFile, forBook, forChapter));
       document.body.appendChild(bar);
       state._audioBarEl = bar;
       positionSelBar();
@@ -3636,7 +3651,7 @@ var player = { el:null, holder:null, book:null, chapter:null, url:null, file:nul
 function getPlayerEl(){
   if(player.el) return player.el;
   var a = document.createElement("audio");
-  a.controls = true; a.preload = "auto";
+  a.controls = false; a.preload = "auto";   /* 재생 줄은 앱이 직접 그린다(buildMp3Controls) — 위치 막대가 넓게 보이도록 */
   a.setAttribute("playsinline", "");
   a.playbackRate = state.audioRate || 1;
   /* 사용자가 재생 속도를 바꾸면(브라우저 기본 컨트롤의 배속 메뉴 등) 다음 장에도 그대로 이어서 적용 */
@@ -3925,6 +3940,116 @@ async function audioWeightVerses(bookNum, chapter){
   return verses || [];
 }
 
+/* ---------- MP3 재생 줄 (2026-12-22) ----------
+   예전에는 브라우저 기본 오디오 컨트롤을 썼는데, 옆의 버튼들 때문에 폭이 좁아지면 위치 막대가 점(●)
+   하나로 줄어들어 중간부터 들을 수가 없었다. 이제는 줄 맨 위에 화면 폭 전체를 쓰는 위치 막대를 두고
+   (끌면 몇 절쯤인지 말풍선으로 보여 줌), 아래 줄에 ▶ · 지금 절 · 속도 · 따라 읽기 · 표시를 둔다.
+   ▶를 누를 때: 구절을 골라 두었으면 그 절부터, 처음 듣는데 화면을 내려 두었으면 화면 맨 위의 절부터. */
+var AUDIO_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+function fmtClock(sec){ sec = Math.max(0, Math.floor(sec || 0)); return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"); }
+function rateText(r){ r = r || 1; return r.toFixed(2).replace(/0$/, "") + "x"; }
+function buildMp3Controls(bar, audio, book, chapter, followBtn){
+  var b = bookByNum(book);
+  var seek = el("input",{type:"range", class:"mp3-seek", min:"0", max:"100", step:"0.1", value:"0", "aria-label":"재생 위치 (끌어서 원하는 곳부터 듣기)"});
+  var bubble = el("div",{class:"mp3-bubble"},[""]);
+  var tCur = el("span",{class:"mp3-t"},["0:00"]), tDur = el("span",{class:"mp3-t"},["–:––"]);
+  bar.appendChild(el("div",{class:"mp3-seekrow"},[tCur, el("div",{class:"mp3-seekwrap"},[seek, bubble]), tDur]));
+  var playBtn = el("button",{class:"tts-play mp3-play", title:"재생 / 일시정지", "aria-label":"재생"},["▶"]);
+  var sub = el("span",{},[""]);
+  var info = el("div",{class:"tts-info"},[el("b",{},["🔊 " + (b ? b.ko : "") + " " + chapter + "장"]), sub]);
+  var rateBtn = el("button",{class:"tts-rate", title:"듣는 속도"},[rateText(audio.playbackRate)]);
+  bar.appendChild(el("div",{class:"mp3-row"},[playBtn, info, rateBtn, followBtn, makePinBtn()]));
+
+  var dragging = false;
+  function mine(){ return player.book === book && player.chapter === chapter; }
+  function dur(){ return mine() && isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0; }
+  function verseAt(t){ return followBtn._verseAt ? followBtn._verseAt(t) : null; }
+  function startHint(){   /* ▶를 누르면 어디부터 듣게 되는지 */
+    var selRow = document.querySelector("main .verse-row.sel");
+    if(selRow) return "▶ 누르면 " + selRow.getAttribute("data-v") + "절부터";
+    var tv = topVisibleVerse();
+    return (tv && tv > 1) ? "▶ 누르면 " + tv + "절부터" : "막대를 밀면 원하는 곳부터";
+  }
+  function paint(){
+    if(!bar.isConnected){ detach(); return; }
+    var d = dur(), c = mine() ? audio.currentTime : 0;
+    var shown = dragging ? Number(seek.value) : c;
+    seek.max = String(d || 100);
+    if(!dragging) seek.value = String(c);
+    seek.style.setProperty("--pct", (d ? Math.min(100, shown / d * 100) : 0) + "%");
+    tCur.textContent = fmtClock(shown);
+    tDur.textContent = d ? fmtClock(d) : "–:––";
+    var playing = mine() && !audio.paused;
+    playBtn.textContent = playing ? "❚❚" : "▶";
+    playBtn.setAttribute("aria-label", playing ? "일시정지" : "재생");
+    var v = d ? verseAt(shown) : null;
+    sub.textContent = (!playing && c < 1 && !dragging) ? startHint() : (v ? v + "절" + (playing ? " 듣는 중" : "에서 멈춤") : "");
+    rateBtn.textContent = rateText(audio.playbackRate);
+  }
+  function go(){ var pp = audio.play(); if(pp && pp.catch) pp.catch(function(){}); }
+  playBtn.addEventListener("click", function(e){
+    e.stopPropagation();
+    if(!mine()) return;
+    if(!audio.paused){ audio.pause(); return; }
+    var selRow = document.querySelector("main .verse-row.sel");
+    var from = selRow ? Number(selRow.getAttribute("data-v")) : null;
+    if(!from && audio.currentTime < 1){ var tv = topVisibleVerse(); if(tv && tv > 1) from = tv; }
+    if(!from){ go(); return; }
+    var t = followBtn._verseStartSync ? followBtn._verseStartSync(from) : null;
+    if(t != null){ try{ audio.currentTime = t; }catch(err){} go(); showToast("▶ " + from + "절부터 들려드려요"); return; }
+    /* 절 시각을 아직 못 구했으면(재생 시간을 읽는 중 등) 구한 뒤 옮겨서 재생 */
+    (followBtn._quickStarts ? followBtn._quickStarts() : Promise.resolve()).then(function(){
+      var t2 = followBtn._verseStartSync ? followBtn._verseStartSync(from) : null;
+      if(t2 != null){ try{ audio.currentTime = t2; }catch(err){} showToast("▶ " + from + "절부터 들려드려요"); }
+      go();
+    });
+  });
+  function placeBubble(){
+    var d = dur(); if(!d){ bubble.style.display = "none"; return; }
+    var val = Number(seek.value), pct = val / d;
+    var w = seek.clientWidth, x = 10 + (w - 20) * pct;   /* 손잡이(20px) 가운데 */
+    var v = verseAt(val);
+    bubble.textContent = (v ? v + "절 · " : "") + fmtClock(val);
+    bubble.style.left = x + "px";
+    bubble.style.display = "block";
+  }
+  seek.addEventListener("input", function(){ dragging = true; placeBubble(); paint(); });
+  seek.addEventListener("change", function(){
+    dragging = false; bubble.style.display = "none";
+    if(mine() && dur()){ try{ audio.currentTime = Number(seek.value); }catch(e){} }
+    paint();
+  });
+  ["pointerup","touchend","touchcancel"].forEach(function(ev){ seek.addEventListener(ev, function(){ setTimeout(function(){ if(dragging){ seek.dispatchEvent(new Event("change")); } }, 0); }); });
+  rateBtn.addEventListener("click", function(e){
+    e.stopPropagation();
+    var r = audio.playbackRate || 1, nr = AUDIO_RATES[0];
+    for(var i=0;i<AUDIO_RATES.length;i++){ if(AUDIO_RATES[i] > r + 0.001){ nr = AUDIO_RATES[i]; break; } }
+    audio.playbackRate = nr; state.audioRate = nr; lsSet(LS_AUDIORATE, nr);
+    paint(); showToast("듣는 속도 " + rateText(nr).replace("x", "배"));
+  });
+  var evs = ["timeupdate","play","pause","loadedmetadata","durationchange","ratechange","seeked","emptied","ended"];
+  function onMeta(){ if(followBtn._quickStarts) followBtn._quickStarts().then(paint); paint(); }
+  var _sRaf = 0;
+  function onScroll(){ if(_sRaf) return; _sRaf = requestAnimationFrame(function(){ _sRaf = 0; if(audio.paused) paint(); }); }
+  function onSelChange(){ setTimeout(paint, 0); }
+  evs.forEach(function(ev){ audio.addEventListener(ev, paint); });
+  audio.addEventListener("loadedmetadata", onMeta);
+  window.addEventListener("scroll", onScroll, {passive:true});
+  document.addEventListener("click", onSelChange, true);
+  document.addEventListener("contextmenu", onSelChange, true);
+  document.addEventListener("touchend", onSelChange, true);
+  function detach(){
+    evs.forEach(function(ev){ audio.removeEventListener(ev, paint); });
+    audio.removeEventListener("loadedmetadata", onMeta);
+    window.removeEventListener("scroll", onScroll);
+    document.removeEventListener("click", onSelChange, true);
+    document.removeEventListener("contextmenu", onSelChange, true);
+    document.removeEventListener("touchend", onSelChange, true);
+  }
+  if(audio.readyState >= 1) onMeta();
+  setTimeout(paint, 0);
+}
+
 function setupAudioFollow(audio, audioFile, forBook, forChapter){
   var btn = el("button",{class:"follow-btn" + (isFollowOn() ? " on" : ""), title:"오디오를 따라 본문 자동 스크롤"},[
     el("span",{class:"ic"},["📖"]), el("span",{},["따라 읽기"])
@@ -3963,6 +4088,29 @@ function setupAudioFollow(audio, audioFile, forBook, forChapter){
     }).then(function(){ analyzing = false; tick(true); }, function(){ analyzing = false; });
     /* 분석이 끝나기 전에도 바로 따라가도록, 재생 시간만 알면 글자 수 어림값을 먼저 쓴다 */
   }
+  /* 재생 줄(위치 막대·▶)에서 쓰는 절 ↔ 시각 계산 (2026-12-22) */
+  function weightsOf(verses){ return verses.map(function(v){ return spokenWeight(String(v.text||"").replace(/\s+\/\s*[㉠-㉭㈀-㈍①-⑳ⓐ-ⓩ⒜-⒵*].*$/, "")); }); }
+  function quickStarts(){   /* 분석 전에도 쓸 수 있게 글자 수 비율 어림값을 미리 만들어 둔다(가벼움) */
+    if(starts || !audio.duration || !isFinite(audio.duration) || player.book !== forBook || player.chapter !== forChapter) return Promise.resolve();
+    if(_verseTimingCache[cacheKey]){ verseNums = _verseTimingCache[cacheKey].nums; starts = _verseTimingCache[cacheKey].starts; analyzed = true; return Promise.resolve(); }
+    return audioWeightVerses(forBook, forChapter).then(function(verses){
+      if(starts || !verses.length) return;
+      verseNums = verses.map(function(v){ return v.v; });
+      starts = proportionalStarts(weightsOf(verses), audio.duration);
+    }).catch(function(){});
+  }
+  btn._quickStarts = quickStarts;
+  btn._verseStartSync = function(v){
+    if(!starts || !verseNums.length) return null;
+    var i = verseNums.indexOf(v);
+    if(i < 0){ for(var k=0;k<verseNums.length;k++){ if(verseNums[k] <= v) i = k; } }
+    return i >= 0 ? Math.max(0, starts[i] - 0.15) : null;
+  };
+  btn._verseAt = function(t){
+    if(!starts || !verseNums.length) return null;
+    var idx = 0; for(var i=0;i<starts.length;i++){ if(starts[i] <= t + 0.12) idx = i; else break; }
+    return verseNums[idx];
+  };
   function stickyTop(){
     var top = 0, h = document.querySelector("header");
     if(h && !document.body.classList.contains("immersive")) top += h.offsetHeight;
@@ -4172,6 +4320,9 @@ function buildTtsBar(book, chapter){
       var rp = state._restorePos, from = firstSel ? Number(firstSel.dataset.v) : null;
       if(!from && rp && rp.ttsVerse && rp.book === book && rp.chapter === chapter && tts.book !== book){ from = rp.ttsVerse; }
       if(rp) rp.ttsVerse = null;
+      /* 처음 읽는 장인데 화면을 내려 두었으면 화면 맨 위의 절부터 (2026-12-22) */
+      var resuming = tts.book === book && tts.chapter === chapter && tts.version === state.version && tts.verses.length;
+      if(!from && !resuming){ var tv = topVisibleVerse(); if(tv && tv > 1) from = tv; }
       ttsStart(book, chapter, from);
     }
   }},["▶"]));
@@ -4561,17 +4712,19 @@ var MANUAL_SECTIONS = [
   {title:"🔊 오디오 성경 듣기", items:[
     "**개역개정**으로 읽을 때 화면 아래에 오디오 재생 줄이 나타납니다(오디오는 개역개정만 있어요).",
     "▶ 를 누르면 그 장을 읽어 줍니다. 한 장이 끝나면 다음 장으로 넘어가며 계속 들려줍니다.",
+    "**중간부터 듣기**: 재생 줄 맨 위의 막대를 손가락으로 밀면 원하는 곳부터 들을 수 있어요. 미는 동안 \"24절 · 3:10\"처럼 몇 절쯤인지 보여 줍니다.",
+    "**보던 절부터 듣기**: 장 중간까지 내려 읽다가 ▶를 누르면 화면 맨 위의 절부터 들려줍니다. 구절을 꾹 눌러 골라 둔 채 ▶를 누르면 그 절부터 들려줍니다.",
     "**화면을 꺼도** 계속 들려줍니다. 잠금화면과 알림창에 \"창세기 1장\" 같은 제목과 재생·일시정지·**이전 장/다음 장** 버튼이 나타나 화면을 켜지 않고도 조작할 수 있어요.",
     "책 목록 등 다른 화면으로 나가도 소리는 계속됩니다. 다른 장을 열면 그 장으로 바뀌어 멈춥니다(▶를 눌러 다시 들으세요).",
-    "재생 속도(예: 1.5배)를 바꾸면 다음 장에서도 그 속도가 유지됩니다(안드로이드: 재생 줄의 ⋮ 메뉴 → 재생 속도).",
-    "**📖 따라 읽기**(재생 줄 왼쪽 버튼)가 켜져 있으면, 지금 들리는 구절이 옅은 바탕으로 표시되고 본문이 저절로 따라 올라갑니다. 귀로 들으며 눈으로 함께 읽으세요.",
+    "재생 줄의 **1.0x** 단추를 누를 때마다 듣는 속도가 바뀝니다(0.75·1·1.25·1.5·1.75·2배). 바꾼 속도는 다음 장에서도 유지됩니다.",
+    "**📖 따라 읽기**(재생 줄 아래 오른쪽 버튼)가 켜져 있으면, 지금 들리는 구절이 옅은 바탕으로 표시되고 본문이 저절로 따라 올라갑니다. 귀로 들으며 눈으로 함께 읽으세요.",
     "앞뒤 구절을 보려고 손가락으로 스크롤하면 6초 동안은 따라가기를 잠시 멈췄다가 다시 따라갑니다. 끄고 싶으면 **📖 따라 읽기**를 한 번 더 누르세요.",
     "구절 위치는 낭독의 쉼을 분석해 맞추므로 대부분 정확하지만, 가끔 한 구절쯤 앞서거나 늦을 수 있어요."
   ]},
   {title:"🗣 음성으로 듣기 (MP3가 없을 때)", items:[
     "오디오(MP3)가 없는 장은 화면 아래에 **🗣 음성으로 듣기** 줄이 나옵니다. **▶**를 누르면 휴대폰 음성이 한 절씩 읽어 줍니다(지금 보고 있는 번역본으로, NIV는 영어 음성으로).",
     "읽는 절이 표시되고 본문이 따라 올라갑니다(**📖 따라 읽기**). 한 장이 끝나면 다음 장으로 이어서 읽어요.",
-    "**1.0x** 단추로 읽는 속도를 바꿀 수 있어요. 구절을 골라 둔 채 ▶를 누르면 그 절부터 읽습니다.",
+    "**1.0x** 단추로 읽는 속도를 바꿀 수 있어요. 구절을 골라 둔 채 ▶를 누르면 그 절부터, 화면을 내려 둔 채 처음 ▶를 누르면 화면 맨 위의 절부터 읽습니다.",
     "음성으로 읽는 동안에는 화면이 꺼지지 않게 해 둡니다(휴대폰에 따라 화면이 꺼지면 음성이 멈출 수 있어서). 화면을 끄고 듣고 싶으면 MP3 오디오를 추가하세요.",
     "목소리는 휴대폰에 들어 있는 음성을 씁니다. 삼성폰은 설정 → 일반 → 텍스트 음성 변환에서 바꿀 수 있어요."
   ]},

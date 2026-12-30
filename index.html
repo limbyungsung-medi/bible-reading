@@ -443,7 +443,7 @@
   :root[data-theme="black"] .toast, :root[data-theme="navy"] .toast{background:#1E2552; color:#F3EEE2; border:1px solid rgba(226,196,106,.45); box-shadow:0 6px 20px rgba(0,0,0,.45);}
 </style>
 
-<meta name="app-build" content="2026-12-22-1">
+<meta name="app-build" content="2026-12-31-1">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -928,11 +928,12 @@ function qtPlanFromText(ym, txt){
   return out;
 }
 function qtParseRef(s){
-  var m = /^([1-3]?\s*[가-힣]+?)\s*(\d+)\s*(?:장|편)?(?:\s*[:：]\s*(\d+)(?:\s*[-~]\s*(\d+))?)?\s*(.*)$/.exec(String(s||"").trim()); if(!m) return null;
+  var m = /^([1-3]?\s*[가-힣]+?)\s*(\d+)\s*(?:장|편)?(?:\s*[-~]\s*(\d+)\s*(?:장|편)?(?![\d:：]))?(?:\s*[:：]\s*(\d+)(?:\s*[-~]\s*(\d+))?)?\s*(.*)$/.exec(String(s||"").trim()); if(!m) return null;
   var name = m[1].replace(/\s/g,""), b = 0;
   for(var i=0;i<BOOKS.length;i++){ if(BOOKS[i].ko === name || QT_ABBR[i] === name || (name.length >= 2 && BOOKS[i].ko.indexOf(name) === 0)){ b = BOOKS[i].n; break; } }
   if(!b) return null;
-  return {b:b, ch:Number(m[2]), v1:m[3] ? Number(m[3]) : 0, v2:m[4] ? Number(m[4]) : 0, extra:(m[5]||"").trim()};
+  var ch = Number(m[2]), ch2 = m[3] && Number(m[3]) > ch ? Number(m[3]) : 0;
+  return {b:b, ch:ch, ch2:ch2, v1:!ch2 && m[4] ? Number(m[4]) : 0, v2:!ch2 && m[5] ? Number(m[5]) : 0, extra:(m[6]||"").trim()};
 }
 async function qtRefFor(day){
   try{ var sw = JSON.parse(localStorage.getItem("swgido.v1") || "null"); var hit = sw && (sw.qtplan||[]).filter(function(p){ return p.date === day; })[0]; if(hit && hit.ref) return hit.ref; }catch(e){}
@@ -976,11 +977,11 @@ async function startTodayQt(){
   try{ history.replaceState(history.state, "", location.pathname + location.search); }catch(e){}
   var day = qtToday(), raw = await qtRefFor(day), r = qtParseRef(raw);
   if(!r){ goStartScreen(); showToast(raw ? "오늘 본문(" + raw + ")을 찾지 못했어요" : "오늘 경건의 시간 본문표가 아직 없어요"); return; }
-  var bk = bookByNum(r.b), title = (bk ? bk.ko : "") + " " + r.ch + (r.b === 19 ? "편" : "장") + (r.v1 ? " " + r.v1 + (r.v2 ? "-" + r.v2 : "") + "절" : "");
+  var bk = bookByNum(r.b), title = (bk ? bk.ko : "") + " " + r.ch + (r.ch2 ? "–" + r.ch2 : "") + (r.b === 19 ? "편" : "장") + (r.v1 ? " " + r.v1 + (r.v2 ? "-" + r.v2 : "") + "절" : "");
   var range = []; if(r.v1){ for(var k=r.v1; k <= (r.v2||r.v1); k++) range.push(k); }
   goReading(r.b, r.ch, r.v1 || null, range);
   var stopAt = r.v2 || r.v1 || 9999;
-  var play = function(){ ttsStart(r.b, r.ch, r.v1 || 1, stopAt).then(function(){ tts.qtFrom = r.v1 || 1; tts.qtLoop = 1; qtPillUpdate(); }); };
+  var play = function(){ ttsStart(r.b, r.ch, r.v1 || 1, stopAt, r.ch2 || null).then(function(){ tts.qtFrom = r.v1 || 1; tts.qtCh = r.ch; tts.qtLoop = 1; qtPillUpdate(); }); };
   if(!ttsSupported()){ showToast("이 휴대폰은 음성 읽기를 지원하지 않아요"); return; }
   /* 먼저 바로 읽어 보고, 휴대폰이 막으면(화면을 한 번 눌러야 소리를 내는 경우) 큰 단추를 띄운다 */
   setTimeout(function(){
@@ -4235,9 +4236,15 @@ function ttsUpdateUI(){
 function ttsSpeakCurrent(){
   var gen = ++tts.gen;
   if(!tts.on) return;
-  if(tts.stopAt && (tts.idx >= tts.verses.length || tts.verses[tts.idx].v > tts.stopAt)){
+  if(tts.stopAt && (!tts.stopCh || tts.chapter === tts.stopCh) && (tts.idx >= tts.verses.length || tts.verses[tts.idx].v > tts.stopAt)){
     if(tts.qtFrom && qtRepeatOn()){
       tts.qtLoop = (tts.qtLoop || 1) + 1;
+      if(tts.qtCh && tts.chapter !== tts.qtCh){   /* 여러 장 본문: 첫 장부터 다시 */
+        var bk0 = tts.book, ch0 = tts.qtCh;
+        showToast("🔁 처음부터 다시 듣습니다 (" + tts.qtLoop + "번째)"); qtPillUpdate();
+        setTimeout(function(){ if(gen !== tts.gen || !tts.on) return; ttsLoad(bk0, ch0).then(function(){ if(gen !== tts.gen || !tts.on) return; tts.idx = 0; try{ goReading(bk0, ch0, null, []); }catch(e){} ttsSpeakCurrent(); }); }, 2500);
+        return;
+      }
       for(var qi = 0; qi < tts.verses.length; qi++){ if(tts.verses[qi].v >= tts.qtFrom){ tts.idx = qi; break; } }
       showToast("🔁 처음부터 다시 듣습니다 (" + tts.qtLoop + "번째)");
       qtPillUpdate();
@@ -4247,7 +4254,7 @@ function ttsSpeakCurrent(){
     ttsPause(); tts.idx = 0; showToast("🙏 오늘 경건의 시간 본문을 다 읽었어요"); return;
   }
   if(tts.idx >= tts.verses.length){
-    if(planStopHere(tts.book, tts.chapter)){ ttsPause(); tts.idx = 0; showToast("📅 오늘 통독 분량을 다 들었어요"); return; }
+    if(!tts.stopCh && planStopHere(tts.book, tts.chapter)){ ttsPause(); tts.idx = 0; showToast("📅 오늘 통독 분량을 다 들었어요"); return; }
     ttsNextChapter(); return;
   }
   var v = tts.verses[tts.idx];
@@ -4273,9 +4280,9 @@ async function ttsLoad(book, chapter){
   var vs = await getChapterVerses(state.version, book, chapter);
   tts.book = book; tts.chapter = chapter; tts.version = state.version; tts.verses = vs || [];
 }
-async function ttsStart(book, chapter, fromVerse, stopAt){
+async function ttsStart(book, chapter, fromVerse, stopAt, stopCh){
   if(!ttsSupported()) return;
-  tts.stopAt = stopAt || null;
+  tts.stopAt = stopAt || null; tts.stopCh = stopCh || null;
   if(player.el && !player.el.paused) player.el.pause();     /* MP3가 나오고 있으면 멈춤 */
   try{ speechSynthesis.cancel(); }catch(e){}
   var resume = tts.book === book && tts.chapter === chapter && tts.version === state.version && tts.verses.length;
@@ -4289,7 +4296,7 @@ async function ttsStart(book, chapter, fromVerse, stopAt){
 }
 function ttsPause(){
   if(tts.on) setTimeout(saveReadingPos, 0);
-  tts.on = false; tts.gen++; tts.stopAt = null; tts.qtFrom = null; tts.qtLoop = 0; qtPillUpdate();
+  tts.on = false; tts.gen++; tts.stopAt = null; tts.stopCh = null; tts.qtFrom = null; tts.qtCh = null; tts.qtLoop = 0; qtPillUpdate();
   try{ speechSynthesis.cancel(); }catch(e){}
   ttsWake(false);
   ttsUpdateUI();

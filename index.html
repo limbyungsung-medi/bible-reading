@@ -466,7 +466,7 @@
   :root[data-theme="black"] .toast, :root[data-theme="navy"] .toast{background:#1E2552; color:#F3EEE2; border:1px solid rgba(226,196,106,.45); box-shadow:0 6px 20px rgba(0,0,0,.45);}
 </style>
 
-<meta name="app-build" content="2026-12-31-2">
+<meta name="app-build" content="2026-12-31-3">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1255,7 +1255,16 @@ function importUserDataFromFile(file){
      맞추지 않는 것: 성경 파일·오디오(기기마다 따로), 글자 크기·화면 색 같은 화면 설정(기기마다 다르게 쓰는 게 자연스러움)
    두 기기에서 따로 고쳐도 잃지 않도록, 항목(장·구절)마다 마지막으로 고친 시각을 적어 두고 더 나중 것을 쓴다(지운 것도 기억).
    FIREBASE_CONFIG가 비어 있으면 이 기능은 화면에 나타나지 않는다. */
-var FIREBASE_CONFIG = null;   /* ← Firebase 프로젝트를 만든 뒤 firebaseConfig({apiKey:…, authDomain:…, projectId:…, appId:…})를 여기에 넣는다 */
+/* Firebase 프로젝트 bible-reading-d01a2 (2026-12-31). 이 값들은 앱 주소 같은 공개 정보이고,
+   자료는 Firestore 규칙으로 "로그인한 본인 것만" 읽고 쓸 수 있게 막혀 있다. */
+var FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCC3z-mzFxO_W27LBmb62kDnoaDOMOj_So",
+  authDomain: "bible-reading-d01a2.firebaseapp.com",
+  projectId: "bible-reading-d01a2",
+  storageBucket: "bible-reading-d01a2.firebasestorage.app",
+  messagingSenderId: "584465501727",
+  appId: "1:584465501727:web:18d24ccda6cfcb53ec4f2a"
+};
 var FB_VER = "10.12.2";
 var LS_SYNC_ON = "bible_sync_on_v1", LS_SYNC_META = "bible_syncmeta_v1", LS_SYNC_LAST = "bible_synclast_v1";
 var _syncMetaCache = null, _fbP = null, _syncUser = null, _syncBusy = false, _syncAgain = false, _syncTimer = 0, _syncPosAt = 0, _syncUIHook = null, _syncErr = "";

@@ -219,6 +219,29 @@
   .verse-copy-btn{flex:none; border:none; background:transparent; color:var(--mark-border); font-size:15px; padding:2px 4px; cursor:pointer; line-height:1;}
   .toast{position:fixed; left:50%; bottom:90px; transform:translateX(-50%) translateY(8px); z-index:40; background:var(--text); color:var(--bg); padding:9px 18px; border-radius:100px; font-size:12.5px; font-weight:600; box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:opacity .18s ease, transform .18s ease; max-width:80%; text-align:center;}
   .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  /* ☁️ PC·휴대폰 함께 쓰기 */
+  .sync-box{border:1.5px solid var(--border); border-radius:12px; padding:12px; margin-bottom:12px; font-family:var(--font-ui);}
+  .sync-title{font-size:14px; font-weight:800; margin-bottom:6px;}
+  .sync-desc{font-size:12.5px; color:var(--text-dim); line-height:1.55; margin-top:4px; word-break:keep-all;}
+  .sync-login{width:100%; margin-top:10px; padding:11px; font-size:14.5px; display:flex; align-items:center; justify-content:center; gap:8px;}
+  .sync-login .g{display:inline-flex; width:22px; height:22px; border-radius:50%; background:#fff; color:#4285F4; font-weight:900; font-size:14px; align-items:center; justify-content:center; font-family:Arial,sans-serif;}
+  .sync-pos{position:fixed; left:12px; right:12px; top:calc(env(safe-area-inset-top, 0px) + 10px); z-index:50; max-width:560px; margin:0 auto; display:flex; align-items:center; gap:8px; padding:10px 10px 10px 14px; border-radius:14px; background:var(--surface); border:1.5px solid var(--accent); box-shadow:0 8px 24px rgba(0,0,0,.4); font-family:var(--font-ui); font-size:13.5px; font-weight:700; color:var(--text);}
+  .sync-pos span{flex:1; min-width:0;}
+  .sync-pos .go{flex:none; border:0; border-radius:100px; padding:7px 14px; background:var(--accent); color:var(--on-accent); font-weight:800; font-size:13.5px; cursor:pointer;}
+  .sync-pos .x{flex:none; border:0; background:none; color:var(--text-dim); font-size:18px; padding:2px 6px; cursor:pointer;}
+  /* ✍️ 구절 메모: 본문 구절 아래 상자 · 쓰기 창 */
+  .note-box{margin:1px 2px 9px 14px; padding:7px 11px 8px; border-left:3px solid var(--accent); background:var(--accent-soft); border-radius:0 10px 10px 0; font-family:var(--font-ui); font-size:calc(var(--verse-font-size,16px) * 0.84); line-height:1.55; color:var(--text); cursor:pointer; -webkit-user-select:none; user-select:none;}
+  .note-box .note-ref{font-size:.82em; font-weight:800; color:var(--accent); margin-bottom:2px; letter-spacing:.01em;}
+  .note-box .note-body{white-space:pre-wrap; word-break:keep-all; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:6; -webkit-box-orient:vertical; overflow:hidden;}
+  .note-editor .note-verse{font-family:var(--font-bible); font-size:14px; line-height:1.6; color:var(--text-dim); max-height:7.5em; overflow:auto; margin-bottom:10px; padding:8px 10px; border-radius:10px; background:var(--bg); border:1px solid var(--border);}
+  .note-editor .note-ta{width:100%; min-height:150px; border:1.5px solid var(--ctrl-border); border-radius:12px; padding:10px 12px; background:var(--bg); color:var(--text); font-family:var(--font-ui); font-size:16px; line-height:1.6; resize:vertical; -webkit-user-select:text; user-select:text;}
+  .note-editor .note-ta:focus{outline:none; border-color:var(--accent);}
+  .note-editor .note-hint{font-size:12px; color:var(--text-dim); margin-top:6px;}
+  .selection-bar .sb-main button.note-on{border-color:var(--accent); color:var(--accent); background:var(--accent-soft);}
+  .hl-tabs{display:flex; gap:6px; margin:0 0 12px;}
+  .hl-tabs button{flex:1; padding:8px 4px; border-radius:100px; border:1.5px solid var(--ctrl-border); background:var(--ctrl-bg); color:var(--text-dim); font-family:var(--font-ui); font-size:13.5px; font-weight:800; cursor:pointer;}
+  .hl-tabs button.on{background:var(--accent); border-color:var(--accent); color:var(--on-accent);}
+  .highlight-item.note-only{border-left-color:var(--accent);}
   .highlight-item{background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--mark-border); border-radius:10px; padding:10px 12px; margin-bottom:8px;}
   .highlight-item .ref{font-family:var(--font-serif); font-size:11.5px; color:var(--accent); font-weight:700; margin-bottom:4px;}
   .highlight-item .txt{font-family:var(--font-bible); font-size:14px; line-height:1.6; margin-bottom:6px;}
@@ -443,7 +466,7 @@
   :root[data-theme="black"] .toast, :root[data-theme="navy"] .toast{background:#1E2552; color:#F3EEE2; border:1px solid rgba(226,196,106,.45); box-shadow:0 6px 20px rgba(0,0,0,.45);}
 </style>
 
-<meta name="app-build" content="2026-12-31-1">
+<meta name="app-build" content="2026-12-31-2">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -594,7 +617,11 @@ function lsGet(key, fallback){
   try{ var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }catch(e){ return fallback; }
 }
 function lsSet(key, val){
+  /* ☁️ PC·휴대폰 함께 쓰기: 맞출 자료(읽음·하이라이트·메모·📌·읽던 자리)가 바뀌면 바뀐 항목의 시각을 적어 둔다 */
+  var track = syncTracks(key), old = null;
+  if(track){ try{ old = localStorage.getItem(key); }catch(e){} }
   try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){}
+  if(track) syncNoteLocalChange(key, old, val);
 }
 var readMap = lsGet(LS_READ, {});
 var labelMap = lsGet(LS_LABELS, {});
@@ -774,6 +801,95 @@ function setHighlightNote(bookNum, chapter, verse, note){
   lsSet(LS_HIGHLIGHTS, highlightMap);
   return true;
 }
+/* ---------- ✍️ 구절 메모 (2026-12-31) ----------
+   예전에는 하이라이트한 구절에만, 그것도 ⋯ → 모아보기 안에서만 메모를 적을 수 있었다.
+   이제는 구절을 꾹 눌러 고른 뒤 작업 창의 ✍️ 메모로 바로 적고, 적은 메모는 본문의 그 구절 바로 아래에
+   보인다(누르면 고치기). 여러 절을 골라 적으면 그 범위(예: 5-8절)에 붙고, 마지막 절 아래에 보인다.
+   하이라이트와 상관없이 저장되며, 예전에 하이라이트에 적어 둔 메모는 여기로 옮겨 온다. */
+var LS_NOTES = "bible_notes_v1";
+var noteMap = lsGet(LS_NOTES, {});
+(function migrateHighlightNotes(){
+  var moved = 0;
+  Object.keys(highlightMap).forEach(function(k){
+    var h = highlightMap[k];
+    if(h && h.note && String(h.note).trim()){
+      if(!noteMap[k]) noteMap[k] = {book:h.book, chapter:h.chapter, verse:h.verse, text:h.text || "", note:String(h.note), ts:h.ts || Date.now(), mts:h.ts || Date.now()};
+      h.note = ""; moved++;
+    }
+  });
+  if(moved){ lsSet(LS_NOTES, noteMap); lsSet(LS_HIGHLIGHTS, highlightMap); }
+})();
+function getNote(bookNum, chapter, verse){ return noteMap[highlightKey(bookNum, chapter, verse)] || null; }
+function noteText(bookNum, chapter, verse){ var n = getNote(bookNum, chapter, verse); return n && n.note ? n.note : ""; }
+function noteCount(){ return Object.keys(noteMap).length; }
+/* item: {book, chapter, verse(첫 절), toVerse(마지막 절, 한 절이면 없음), verses(고른 절 목록), text} — 빈 메모면 지운다 */
+function saveNote(item, note){
+  var k = highlightKey(item.book, item.chapter, item.verse);
+  note = String(note || "").replace(/\s+$/, "");
+  if(!note.trim()){
+    if(noteMap[k]){ delete noteMap[k]; lsSet(LS_NOTES, noteMap); }
+    return false;
+  }
+  var old = noteMap[k];
+  noteMap[k] = {book:item.book, chapter:item.chapter, verse:item.verse, toVerse:item.toVerse || null, verses:item.verses || null,
+    text:item.text || (old && old.text) || "", note:note, ts:old ? old.ts : Date.now(), mts:Date.now()};
+  lsSet(LS_NOTES, noteMap);
+  return true;
+}
+function noteVerseLabel(n){
+  if(n.verses && n.verses.length > 1) return compactVerses(n.verses);
+  return (n.toVerse && n.toVerse !== n.verse) ? n.verse + "-" + n.toVerse : String(n.verse);
+}
+function noteRefLabel(n){ var b = bookByNum(n.book); return (b ? b.ko : "") + " " + n.chapter + ":" + noteVerseLabel(n); }
+/* 메모 쓰기/고치기 창 — 적는 대로 바로 저장(뒤로 가기나 바깥을 눌러 닫아도 사라지지 않음) */
+function openNoteEditor(item, onDone){
+  var k = highlightKey(item.book, item.chapter, item.verse), old = noteMap[k];
+  if(old && !item.verses && !item.toVerse){ item = {book:old.book, chapter:old.chapter, verse:old.verse, toVerse:old.toVerse, verses:old.verses, text:old.text}; }
+  var startNote = old ? old.note : "", done = false;
+  var backdrop = el("div",{class:"modal-backdrop note-editor", onclick:function(e){ if(e.target === backdrop) finish(); }});
+  var sheet = el("div",{class:"modal-sheet"});
+  sheet.appendChild(el("h3",{style:"margin:0 0 8px;"},["✍️ " + noteRefLabel(item) + " 메모"]));
+  if(item.text) sheet.appendChild(el("div",{class:"note-verse"},[item.text]));
+  var ta = el("textarea",{class:"note-ta", placeholder:"이 말씀을 묵상하며 받은 은혜, 적용, 기도를 적어 보세요…"});
+  ta.value = startNote;
+  var saveTimer = 0;
+  ta.addEventListener("input", function(){ clearTimeout(saveTimer); saveTimer = setTimeout(function(){ saveNote(item, ta.value); }, 500); });
+  sheet.appendChild(ta);
+  var hint = el("div",{class:"note-hint"},["적는 대로 저장됩니다. 본문에서 이 구절 아래에 보여요."]);
+  sheet.appendChild(hint);
+  var row = el("div",{class:"row", style:"gap:8px; margin-top:10px;"},[
+    el("button",{class:"btn btn-primary", style:"flex:1;", onclick:function(){ finish(); }},["완료"])
+  ]);
+  if(old) row.appendChild(el("button",{class:"btn", style:"color:var(--danger);", onclick:function(){
+    if(!confirmDelete){ confirmDelete = true; this.textContent = "한 번 더 누르면 지워요"; return; }
+    ta.value = ""; finish();
+  }},["🗑 지우기"]));
+  var confirmDelete = false;
+  sheet.appendChild(row);
+  backdrop.appendChild(sheet); document.body.appendChild(backdrop);
+  /* 뒤로 가기로 창이 닫혀도 적은 내용은 저장 */
+  var mo = new MutationObserver(function(){ if(!backdrop.isConnected){ mo.disconnect(); finish(true); } });
+  mo.observe(document.body, {childList:true});
+  setTimeout(function(){ try{ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }catch(e){} }, 60);
+  function finish(already){
+    if(done) return; done = true;
+    clearTimeout(saveTimer);
+    var had = !!noteMap[k], kept = saveNote(item, ta.value);
+    if(!already) backdrop.remove();
+    if(ta.value.trim() !== String(startNote).trim()) showToast(kept ? "메모를 저장했어요" : (had || old ? "메모를 지웠어요" : ""));
+    if(onDone) onDone();
+  }
+}
+/* 본문에서 구절 아래에 보이는 메모 상자 */
+function noteBoxEl(n, onEdited){
+  return el("div",{class:"note-box", "data-v":String(n.toVerse || n.verse), title:"눌러서 메모 고치기", onclick:function(e){
+    e.stopPropagation();
+    openNoteEditor({book:n.book, chapter:n.chapter, verse:n.verse, toVerse:n.toVerse, verses:n.verses, text:n.text}, onEdited);
+  }},[
+    el("div",{class:"note-ref"},["✍️ " + (n.verses || (n.toVerse && n.toVerse !== n.verse) ? noteVerseLabel(n) + "절 메모" : "메모")]),
+    el("div",{class:"note-body"},[n.note])
+  ]);
+}
 /* ---------- 📌 듣는 중에 표시한 구절 ----------
    오디오(또는 음성 읽기)를 멈추지 않고 "이 말씀 다시 보고 싶다"는 구절을 콕 찍어 두었다가,
    그날 읽기를 마친 뒤 📌 목록에서 하이라이트·암송·복사로 정리한다.
@@ -817,8 +933,9 @@ function pinDayLabel(ts){
 
 /* 복사할 때 구절 본문 뒤에 메모가 있으면 같이 붙여준다 */
 function formatHighlightForCopy(h){
+  var nt = noteText(h.book, h.chapter, h.verse) || h.note || "";
   var s = refLabel(h.book, h.chapter, h.verse) + " " + h.text;
-  if(h.note && h.note.trim()) s += "\n📝 " + h.note.trim();
+  if(nt && nt.trim()) s += "\n📝 " + nt.trim();
   return s;
 }
 /* 성경읽기 화면에서 여러 구절을 골라 "선택 복사"할 때 쓰는 형식: 절 표시 없이 본문만
@@ -1128,6 +1245,259 @@ function importUserDataFromFile(file){
     });
     return count;
   });
+}
+
+
+/* ---------- ☁️ PC·휴대폰 함께 쓰기 (구글 계정 동기화, 2026-12-31) ----------
+   서버 없는 앱이라 기기마다 따로 저장된다. 구글 계정으로 로그인하면 아래 자료를 Firebase(구글의 무료 저장소)에
+   사람마다 따로 보관해 두고, PC·휴대폰 어디서 열든 저절로 맞춘다.
+     맞추는 것: 읽음 기록 · 하이라이트 · ✍️ 메모 · 📌 표시 · 읽던 자리
+     맞추지 않는 것: 성경 파일·오디오(기기마다 따로), 글자 크기·화면 색 같은 화면 설정(기기마다 다르게 쓰는 게 자연스러움)
+   두 기기에서 따로 고쳐도 잃지 않도록, 항목(장·구절)마다 마지막으로 고친 시각을 적어 두고 더 나중 것을 쓴다(지운 것도 기억).
+   FIREBASE_CONFIG가 비어 있으면 이 기능은 화면에 나타나지 않는다. */
+var FIREBASE_CONFIG = null;   /* ← Firebase 프로젝트를 만든 뒤 firebaseConfig({apiKey:…, authDomain:…, projectId:…, appId:…})를 여기에 넣는다 */
+var FB_VER = "10.12.2";
+var LS_SYNC_ON = "bible_sync_on_v1", LS_SYNC_META = "bible_syncmeta_v1", LS_SYNC_LAST = "bible_synclast_v1";
+var _syncMetaCache = null, _fbP = null, _syncUser = null, _syncBusy = false, _syncAgain = false, _syncTimer = 0, _syncPosAt = 0, _syncUIHook = null, _syncErr = "";
+function syncConfigured(){ return !!(typeof FIREBASE_CONFIG === "object" && FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey); }
+function syncTracks(key){
+  return key === "bible_read_v1" || key === "bible_readat_v1" || key === "bible_readdates_v1" || key === "bible_highlights_v1" ||
+         key === "bible_notes_v1" || key === "bible_pins_v1" || key === "bible_lastpos_v1";
+}
+function syncMapKeys(){ return ["bible_read_v1","bible_readat_v1","bible_readdates_v1","bible_highlights_v1","bible_notes_v1","bible_pins_v1"]; }
+function syncMeta(){
+  if(!_syncMetaCache){ try{ _syncMetaCache = JSON.parse(localStorage.getItem(LS_SYNC_META) || "null") || {}; }catch(e){ _syncMetaCache = {}; } }
+  return _syncMetaCache;
+}
+function syncSaveMeta(){ try{ localStorage.setItem(LS_SYNC_META, JSON.stringify(syncMeta())); }catch(e){} }
+function syncNoteLocalChange(key, oldStr, val){
+  if(key === "bible_lastpos_v1"){ syncSchedule(true); return; }
+  var oldObj = {}; try{ oldObj = oldStr ? (JSON.parse(oldStr) || {}) : {}; }catch(e){ oldObj = {}; }
+  var newObj = val || {}, meta = syncMeta(), clk = meta[key] || (meta[key] = {}), now = Date.now(), n = 0, k;
+  for(k in newObj){ if(Object.prototype.hasOwnProperty.call(newObj, k) && JSON.stringify(newObj[k]) !== JSON.stringify(oldObj[k])){ clk[k] = now; n++; } }
+  for(k in oldObj){ if(Object.prototype.hasOwnProperty.call(oldObj, k) && !Object.prototype.hasOwnProperty.call(newObj, k)){ clk[k] = now; n++; } }
+  if(n){ syncSaveMeta(); syncSchedule(false); }
+}
+function _canon(o){ o = o || {}; return JSON.stringify(Object.keys(o).sort().map(function(k){ return [k, o[k]]; })); }
+function syncLocalPayload(){
+  var p = {v:1, maps:{}, pos:null}, meta = syncMeta();
+  try{ p.pos = JSON.parse(localStorage.getItem("bible_lastpos_v1") || "null"); }catch(e){}
+  syncMapKeys().forEach(function(key){
+    var items = {}; try{ items = JSON.parse(localStorage.getItem(key) || "null") || {}; }catch(e){}
+    p.maps[key] = {items:items, clock:meta[key] || {}};
+  });
+  return p;
+}
+/* 이 기기의 자료와 저장소의 자료를 항목마다 더 나중 것으로 합친다(순수 계산 — 아무것도 저장하지 않음) */
+function syncMerge(remote){
+  var local = syncLocalPayload(), out = {v:1, maps:{}, pos:null}, localChanged = {}, remoteChanged = !remote, has = Object.prototype.hasOwnProperty;
+  syncMapKeys().forEach(function(key){
+    var L = local.maps[key], R = (remote && remote.maps && remote.maps[key]) || {};
+    var Ri = R.items || {}, Rc = R.clock || {}, Li = L.items, Lc = L.clock, all = {}, items = {}, clock = {};
+    [Li, Lc, Ri, Rc].forEach(function(o){ Object.keys(o).forEach(function(k){ all[k] = 1; }); });
+    Object.keys(all).sort().forEach(function(k){
+      var lHas = has.call(Li, k), rHas = has.call(Ri, k);
+      var lt = Lc[k] || (lHas ? 1 : 0), rt = Rc[k] || (rHas ? 1 : 0);
+      var useR = rt > lt, keep = useR ? rHas : lHas;
+      if(keep) items[k] = useR ? Ri[k] : Li[k];
+      var t = Math.max(lt, rt);
+      if(t > 1) clock[k] = t;
+    });
+    out.maps[key] = {items:items, clock:clock};
+    if(_canon(items) !== _canon(Li)) localChanged[key] = items;
+    if(!remoteChanged && (_canon(items) !== _canon(Ri) || _canon(clock) !== _canon(Rc))) remoteChanged = true;
+  });
+  var lp = local.pos, rp = remote ? remote.pos : null;
+  var lat = (lp && lp.at) || 0, rat = (rp && rp.at) || 0;
+  out.pos = rat > lat ? rp : lp;
+  var posChanged = rat > lat, newerPos = null;
+  if(posChanged && rp && rp.book && (!lp || lp.book !== rp.book || lp.chapter !== rp.chapter) && rat > lat + 30000) newerPos = rp;
+  if(!remoteChanged && lat > rat) remoteChanged = true;
+  return {payload:out, localChanged:localChanged, remoteChanged:remoteChanged, posChanged:posChanged, newerPos:newerPos};
+}
+function _memObj(key){
+  return ({bible_read_v1:readMap, bible_readat_v1:readAtMap, bible_readdates_v1:readDatesMap, bible_highlights_v1:highlightMap, bible_notes_v1:noteMap, bible_pins_v1:pinMap})[key];
+}
+/* 합친 결과를 이 기기에 반영 — 그사이(저장소와 주고받는 동안) 이 기기에서 또 고친 것이 있으면 그것도 살린다 */
+function syncApply(m){
+  var m2 = syncMerge(m.payload), meta = syncMeta();
+  syncMapKeys().forEach(function(key){ meta[key] = m2.payload.maps[key].clock; });
+  syncSaveMeta();
+  var keys = Object.keys(m2.localChanged);
+  keys.forEach(function(key){
+    try{ localStorage.setItem(key, JSON.stringify(m2.localChanged[key])); }catch(e){}
+    var o = _memObj(key); if(o){ Object.keys(o).forEach(function(k){ delete o[k]; }); Object.assign(o, m2.localChanged[key]); }
+  });
+  if(m2.posChanged && m2.payload.pos){ try{ localStorage.setItem("bible_lastpos_v1", JSON.stringify(m2.payload.pos)); }catch(e){} }
+  if(m2.remoteChanged) syncSchedule(false);
+  return {changedKeys:keys, newerPos:m.newerPos};
+}
+var _syncPendingRender = false;
+function syncRefreshView(res){
+  if(res.changedKeys.length) syncRerender();
+  if(res.newerPos) syncOfferPos(res.newerPos);
+}
+/* 받은 자료를 화면에 반영 — 설정 창 같은 창이 떠 있으면 닫힌 뒤에 */
+function syncRerender(){
+  if(state.screen === "connect") return;
+  if(document.querySelector(".modal-backdrop")){
+    if(_syncPendingRender) return;
+    _syncPendingRender = true;
+    var mo = new MutationObserver(function(){
+      if(document.querySelector(".modal-backdrop")) return;
+      mo.disconnect(); _syncPendingRender = false; syncRerender();
+    });
+    mo.observe(document.body, {childList:true});
+    return;
+  }
+  if(state.screen === "reading"){ rememberReadingView(); render(); } else render();
+}
+/* 다른 기기에서 더 나중에 읽던 곳이 있으면 잠깐 알려 주고, 누르면 그리로 */
+function syncOfferPos(p){
+  if(state.screen === "reading" && state.book === p.book && state.chapter === p.chapter) return;
+  var b = bookByNum(p.book); if(!b) return;
+  var old = document.querySelector(".sync-pos"); if(old) old.remove();
+  var label = b.ko + " " + p.chapter + "장" + (p.verse && p.verse > 1 ? " " + p.verse + "절" : "");
+  var chip = el("div",{class:"sync-pos"},[
+    el("span",{},["☁️ 다른 기기에서 읽던 곳: " + label]),
+    el("button",{class:"go", onclick:function(){
+      chip.remove();
+      state._restorePos = {book:p.book, chapter:p.chapter, verse:p.verse || null, pending:true};
+      goReading(p.book, p.chapter);
+    }},["이동"]),
+    el("button",{class:"x", "aria-label":"닫기", onclick:function(){ chip.remove(); }},["✕"])
+  ]);
+  document.body.appendChild(chip);
+  setTimeout(function(){ if(chip.isConnected) chip.remove(); }, 15000);
+}
+function syncSchedule(posOnly){
+  if(!_syncUser) return;
+  clearTimeout(_syncTimer);
+  if(posOnly){
+    var wait = Math.max(5000, 60000 - (Date.now() - _syncPosAt));   /* 읽던 자리만 바뀐 경우는 1분에 한 번 정도 */
+    _syncTimer = setTimeout(function(){ _syncPosAt = Date.now(); syncNow("pos"); }, wait);
+  } else {
+    _syncTimer = setTimeout(function(){ syncNow("change"); }, 3000);
+  }
+}
+async function syncNow(reason){
+  if(!_syncUser || !window.firebase) return;
+  if(_syncBusy){ _syncAgain = true; return; }
+  _syncBusy = true; _syncErr = ""; syncUI("busy");
+  try{
+    var db = firebase.firestore(), ref = db.collection("bibleSync").doc(_syncUser.uid);
+    var m = await db.runTransaction(function(tx){
+      return tx.get(ref).then(function(snap){
+        var remote = null;
+        if(snap.exists){ try{ remote = JSON.parse(snap.data().payload || "null"); }catch(e){ remote = null; } }
+        var mm = syncMerge(remote);
+        if(mm.remoteChanged){
+          var str = JSON.stringify(mm.payload);
+          if(str.length > 950000) throw new Error("too-big");
+          tx.set(ref, {payload:str, updatedAt:firebase.firestore.FieldValue.serverTimestamp(), device:(ENV.isAndroid ? "android" : ENV.isIOS ? "ios" : "pc")});
+        }
+        return mm;
+      });
+    });
+    var res = syncApply(m);
+    try{ localStorage.setItem(LS_SYNC_LAST, String(Date.now())); }catch(e){}
+    syncRefreshView(res);
+  }catch(e){
+    _syncErr = (e && (e.code || e.message)) || "error";
+  }
+  _syncBusy = false; syncUI();
+  if(_syncAgain){ _syncAgain = false; setTimeout(function(){ syncNow("again"); }, 800); }
+}
+function loadScriptOnce(src){
+  return new Promise(function(res, rej){
+    var s = document.createElement("script"); s.src = src; s.async = true;
+    s.onload = function(){ res(); }; s.onerror = function(){ rej(new Error("load-failed")); };
+    document.head.appendChild(s);
+  });
+}
+function fbLoad(){
+  if(!syncConfigured()) return Promise.reject(new Error("not-configured"));
+  if(_fbP) return _fbP;
+  var base = "https://www.gstatic.com/firebasejs/" + FB_VER + "/";
+  _fbP = (window.firebase && window.firebase.apps ? Promise.resolve() : loadScriptOnce(base + "firebase-app-compat.js").then(function(){
+    return Promise.all([loadScriptOnce(base + "firebase-auth-compat.js"), loadScriptOnce(base + "firebase-firestore-compat.js")]);
+  })).then(function(){
+    if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    firebase.auth().onAuthStateChanged(function(u){
+      _syncUser = u || null;
+      syncUI();
+      if(u){ try{ localStorage.setItem(LS_SYNC_ON, "true"); }catch(e){} syncNow("login"); }
+    });
+    return firebase;
+  });
+  _fbP.catch(function(){ _fbP = null; });
+  return _fbP;
+}
+function syncSignIn(){
+  if(ENV.isInApp){ showToast(ENV.inAppName + " 안에서는 구글 로그인이 막혀 있어요. 크롬(또는 사파리)에서 열어 주세요"); return; }
+  try{ localStorage.setItem(LS_SYNC_ON, "true"); }catch(e){}
+  function go(){
+    var prov = new firebase.auth.GoogleAuthProvider();
+    prov.setCustomParameters({prompt:"select_account"});
+    firebase.auth().signInWithPopup(prov).catch(function(e){
+      var c = (e && e.code) || "";
+      if(c === "auth/popup-blocked" || c === "auth/operation-not-supported-in-this-environment" || c === "auth/web-storage-unsupported") return firebase.auth().signInWithRedirect(prov);
+      if(c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return;
+      showToast(c === "auth/unauthorized-domain" ? "로그인이 아직 허락되지 않은 주소예요(관리자 설정 필요)" : "로그인하지 못했어요 (" + c + ")");
+    });
+  }
+  if(window.firebase && firebase.apps && firebase.apps.length) go();
+  else fbLoad().then(go, function(){ showToast("로그인 도구를 받지 못했어요. 인터넷 연결을 확인해 주세요"); });
+}
+function syncSignOut(){
+  try{ localStorage.setItem(LS_SYNC_ON, "false"); }catch(e){}
+  if(window.firebase && firebase.apps && firebase.apps.length) firebase.auth().signOut();
+  _syncUser = null; syncUI();
+  showToast("로그아웃했어요. 이 기기의 자료는 그대로 있어요");
+}
+function syncUI(busy){ if(_syncUIHook) try{ _syncUIHook(busy); }catch(e){} }
+function syncAgo(){
+  var t = Number(localStorage.getItem(LS_SYNC_LAST) || 0); if(!t) return "";
+  var d = Math.round((Date.now() - t) / 1000);
+  return d < 60 ? "방금" : d < 3600 ? Math.round(d / 60) + "분 전" : d < 86400 ? Math.round(d / 3600) + "시간 전" : Math.round(d / 86400) + "일 전";
+}
+/* 앱을 열 때: 전에 로그인해 두었으면 조용히 이어서 맞춘다. 화면으로 돌아오면 다시, 보고 있는 동안 2분마다 한 번 */
+function syncBoot(){
+  if(!syncConfigured() || localStorage.getItem(LS_SYNC_ON) !== "true") return;
+  fbLoad().catch(function(){});
+}
+document.addEventListener("visibilitychange", function(){
+  if(!_syncUser) return;
+  if(document.hidden){ if(_syncTimer){ clearTimeout(_syncTimer); _syncTimer = 0; syncNow("hide"); } }
+  else syncNow("show");
+});
+setInterval(function(){ if(_syncUser && !document.hidden) syncNow("tick"); }, 120000);
+/* 설정 화면의 "☁️ PC·휴대폰 함께 쓰기" 칸 */
+function buildSyncSection(){
+  var box = el("div",{class:"sync-box"});
+  function draw(busy){
+    if(!box.isConnected && box._drawn) { _syncUIHook = null; return; }
+    box._drawn = true;
+    clear(box);
+    box.appendChild(el("div",{class:"sync-title"},["☁️ PC·휴대폰 함께 쓰기"]));
+    if(!_syncUser){
+      box.appendChild(el("div",{class:"sync-desc"},["구글 계정으로 로그인하면 읽음 기록·하이라이트·메모·📌 표시·읽던 자리가 PC와 휴대폰에서 저절로 맞춰져요. PC에서도 같은 주소를 열고 같은 계정으로 로그인하세요."]));
+      box.appendChild(el("button",{class:"btn btn-primary sync-login", onclick:function(){ syncSignIn(); }},[el("span",{class:"g"},["G"]), " 구글 계정으로 로그인"]));
+      if(localStorage.getItem(LS_SYNC_ON) === "true" && !_fbP) box.appendChild(el("div",{class:"sync-desc"},["로그인 확인 중…"]));
+    } else {
+      var who = _syncUser.email || _syncUser.displayName || "로그인됨";
+      box.appendChild(el("div",{class:"sync-desc"},["✅ " + who]));
+      box.appendChild(el("div",{class:"sync-desc"},[busy === "busy" || _syncBusy ? "맞추는 중…" : (_syncErr ? "⚠️ 맞추지 못했어요 (" + _syncErr + ") — 인터넷 연결을 확인해 주세요" : "마지막으로 맞춤: " + (syncAgo() || "아직"))]));
+      box.appendChild(el("div",{class:"row", style:"gap:8px; margin-top:8px;"},[
+        el("button",{class:"btn", style:"flex:1;", onclick:function(){ syncNow("manual"); }},["🔄 지금 맞추기"]),
+        el("button",{class:"btn btn-ghost", onclick:function(){ syncSignOut(); }},["로그아웃"])
+      ]));
+    }
+  }
+  _syncUIHook = draw;
+  fbLoad().catch(function(){});   /* 로그인 단추를 누르는 순간 바로 창이 뜨도록 미리 받아 둔다 */
+  setTimeout(function(){ draw(); }, 0);
+  return box;
 }
 
 /* ---------- 구절 복사 & 토스트 ---------- */
@@ -2517,7 +2887,7 @@ function goVerses(bookNum, chapter){ state.screen="verses"; state.book=bookNum; 
 function goReading(bookNum, chapter, targetVerse, targetVerses){
   state.screen="reading"; state.book=bookNum; state.chapter=chapter; state.targetVerse = targetVerse || null;
   state.targetVerses = (targetVerses && targetVerses.length > 1) ? targetVerses.slice() : null;
-  lsSet(LS_LASTPOS, {book:bookNum, chapter:chapter, version:state.version});
+  lsSet(LS_LASTPOS, {book:bookNum, chapter:chapter, version:state.version, at:Date.now()});
   render();
 }
 
@@ -3345,7 +3715,16 @@ function renderReading(){
         copyText(text).then(function(){ showToast(items.length + "절을 복사했어요"); });
       }),
       act("📖", "암송구절", function(){ sendToAmsong(items); }),
-      act("✕", "선택 해제", clearSelection)
+      (function(){
+        var first = items[0], last = items[items.length-1];
+        var ex = getNote(first.book, first.chapter, first.verse);
+        return act("✍️", ex ? "메모 보기" : "메모", function(){
+          var it = (ex && items.length === 1) ? {book:ex.book, chapter:ex.chapter, verse:ex.verse, toVerse:ex.toVerse, verses:ex.verses, text:ex.text}
+            : {book:first.book, chapter:first.chapter, verse:first.verse, toVerse:items.length > 1 ? last.verse : null,
+               verses:items.length > 1 ? items.map(function(h){ return h.verse; }) : null, text:items.map(function(h){ return h.text; }).join(" ")};
+          openNoteEditor(it, function(){ rememberReadingView(); render(); });
+        }, ex ? "note-on" : "");
+      })()
     ]));
     /* 말씀 연구: 🔗 관주 · 📝 주석 (2026-12-06) */
     selBar.appendChild(el("div",{class:"sb-vers sb-study"},[
@@ -3419,6 +3798,13 @@ function renderReading(){
       (verses2 || []).forEach(function(v2){ if(!seen[v2.v]){ verses.push({v:v2.v, text:""}); seen[v2.v] = true; } });
       verses.sort(function(a,b){ return a.v - b.v; });
     }
+    /* ✍️ 이 장의 메모: 메모가 붙은 범위의 마지막 절 아래에 보여 준다 */
+    var notesByLast = {};
+    Object.keys(noteMap).forEach(function(nk){
+      var n = noteMap[nk];
+      if(n && n.note && n.book === state.book && n.chapter === state.chapter){ var lv = n.toVerse || n.verse; (notesByLast[lv] = notesByLast[lv] || []).push(n); }
+    });
+    var onNoteEdited = function(){ rememberReadingView(); render(); };
     verses.forEach(function(v){
       var isTarget = state.targetVerses ? state.targetVerses.indexOf(v.v) >= 0 : (state.targetVerse && v.v === state.targetVerse);
       var marked = isHighlighted(state.book, state.chapter, v.v);
@@ -3519,6 +3905,7 @@ function renderReading(){
       })();
       if(isTarget){ row.classList.add("target-row"); if(v.v === state.targetVerse) row.id = "targetVerseRow"; }
       verseWrap.appendChild(row);
+      (notesByLast[v.v] || []).forEach(function(n){ verseWrap.appendChild(noteBoxEl(n, onNoteEdited)); });
     });
     /* 장 끝: 이전/다음 장 버튼. 예전처럼 화면 아래에 항상 붙어 있지 않고 본문 맨 끝에만 있어서,
        읽는 동안에는 본문 창이 그만큼 넓어진다. 좌우 밀기를 모르는 분도 여기서 넘길 수 있다. */
@@ -4674,9 +5061,9 @@ var MANUAL_SECTIONS = [
     "구절을 고르면 화면 아래에 작업 창이 뜹니다: **🖍 하이라이트 · 📋 복사 · 📖 암송구절 · ✕ 선택 해제**.",
     "**🖍 하이라이트**를 누르면 고른 구절이 노란색으로 칠해져 저장됩니다. 하이라이트된 구절을 다시 골라 **하이라이트 지우기**를 누르면 지워집니다.",
     "**📋 복사**는 **지금 고른 구절만** 복사합니다. 예: 로마서 5:6,8 → 본문 … 본문 (로마서 5:6,8 개역개정판).",
-    "하이라이트나 복사를 해도 **선택은 그대로 남아** 있어서, 하이라이트하고 이어서 복사하거나 그 반대로 할 수 있어요. 선택은 **✕ 선택 해제**를 누르거나 **다른 장으로 넘어가면** 풀립니다.",
+    "하이라이트나 복사를 해도 **선택은 그대로 남아** 있어서, 하이라이트하고 이어서 복사하거나 그 반대로 할 수 있어요. 선택은 작업 창 오른쪽 위 **✕**를 누르거나 **다른 장으로 넘어가면** 풀립니다.",
     "작업 창 아래의 **다른 역본**(개역한글 · 새번역 · 현대어성경 · NIV)을 누르면 고른 구절을 그 역본으로 바로 볼 수 있고, 그 역본으로 복사도 됩니다.",
-    "하이라이트한 구절은 **⋯ → ⭐ 하이라이트 모아보기**에서 모아 보고 메모를 적을 수 있어요."
+    "하이라이트한 구절과 메모는 **⋯ → ⭐ 하이라이트 · ✍️ 메모 모아보기**에서 모아 볼 수 있어요."
   ]},
   {title:"🔗 관주 · 📝 주석 보기", items:[
     "구절을 꾹 눌러 고르면 작업 창에 **말씀 연구: 🔗 관주 · 📝 주석**이 나옵니다.",
@@ -4695,10 +5082,19 @@ var MANUAL_SECTIONS = [
     "거꾸로 암송 앱의 구절 화면에서 **📖 앞뒤 문맥 보기**를 누르면 이 앱이 그 장으로 열리고, 암송 구절이 바탕색으로 표시됩니다. 위아래로 앞뒤 구절을 읽고, 좌우로 밀어 앞뒤 장도 볼 수 있어요. 다 보셨으면 맨 위 **‹ 암송으로**(또는 휴대폰의 뒤로 가기)를 누르면 보던 암송 구절로 돌아갑니다.",
     "전도앱(하나님의 선물 · 영생)에서 성경 구절을 누르면 이 앱이 그 구절로 열립니다. 다른 책·장으로 자유롭게 찾아보다가, 맨 위 **‹ 전도로**를 누르면 보던 전도 화면으로 돌아갑니다."
   ]},
-  {title:"✍️ 묵상 메모 · 하이라이트 모아보기", items:[
-    "오른쪽 위 **⋯** → **⭐ 하이라이트 모아보기**를 누르면 그동안 표시한 구절을 모두 볼 수 있어요.",
-    "각 구절 아래 칸에 묵상한 내용을 적으면 자동으로 저장됩니다. 복사할 때 메모도 함께 복사돼요.",
-    "구절을 누르면 그 본문으로 바로 이동합니다. 필요 없는 구절은 **지우기**로 정리하세요."
+  {title:"✍️ 구절 메모 · 모아보기", items:[
+    "좋은 구절을 **꾹 눌러 고른 뒤** 작업 창의 **✍️ 메모**를 누르면 묵상한 내용을 적을 수 있어요. 적는 대로 저장됩니다.",
+    "여러 절을 함께 고르고 메모하면 그 범위(예: 5-8절)에 붙습니다.",
+    "적은 메모는 본문의 그 구절 **바로 아래**에 금색 줄과 함께 보입니다. 메모를 누르면 고치거나 지울 수 있어요.",
+    "오른쪽 위 **⋯** → **⭐ 하이라이트 · ✍️ 메모 모아보기**에서 메모와 하이라이트를 성경 순서대로 모아 봅니다. 위의 **✍️ 메모** 단추를 누르면 메모만 볼 수 있어요.",
+    "복사할 때 메모도 함께 복사됩니다(📝 표시). **본문 보기**를 누르면 그 구절로 바로 갑니다."
+  ]},
+  {title:"☁️ PC와 휴대폰에서 함께 쓰기", items:[
+    "PC에서도 휴대폰과 같은 주소(https://limbyungsung-medi.github.io/bible-reading/)를 크롬으로 열면 똑같이 쓸 수 있어요. 성경 파일은 PC에서 **📥 바로 시작하기**(개역한글·KJV)나 **📄 받은 성경 파일 고르기**로 한 번 넣어 주세요.",
+    "**⋯ → ☁️ PC·휴대폰 함께 쓰기 → 구글 계정으로 로그인**을 PC와 휴대폰에서 **같은 구글 계정**으로 한 번씩 해 두면, 읽음 기록·하이라이트·✍️ 메모·📌 표시·읽던 자리가 저절로 맞춰집니다.",
+    "앱을 열 때, 다시 앱으로 돌아올 때, 무언가 고친 뒤 몇 초 안에 맞춥니다. 다른 기기에서 더 나중에 읽던 곳이 있으면 위에 **☁️ 다른 기기에서 읽던 곳**이 잠깐 나오고, **이동**을 누르면 그리로 갑니다.",
+    "성경 파일·오디오와 글자 크기·화면 색 같은 설정은 기기마다 따로입니다.",
+    "카카오톡 안에서 연 화면에서는 구글 로그인이 막혀 있어요. 크롬에서 열거나 홈 화면에 설치한 앱에서 로그인하세요."
   ]},
   {title:"🔎 본문 검색", items:[
     "위쪽의 **🔍**를 누르고 찾고 싶은 단어를 입력하세요(예: 사랑, 믿음, 에덴).",
@@ -5010,6 +5406,7 @@ function openSettingsModal(){
     el("button",{class:"btn", style:"flex:1;", onclick:function(){ exportUserData(); showToast("백업 파일을 저장했어요"); }},["⬇️ 내 자료 내보내기"]),
     el("button",{class:"btn", style:"flex:1;", onclick:function(){ importWarning.style.display = "block"; }},["⬆️ 내 자료 가져오기"])
   ]);
+  if(syncConfigured()) sheet.appendChild(buildSyncSection());
   sheet.appendChild(backupRow);
   sheet.appendChild(importWarning);
   sheet.appendChild(importInput);
@@ -5038,7 +5435,7 @@ function openSettingsModal(){
     sheet.appendChild(item);
   });
   /* 본문 검색은 이제 헤더의 🔍 아이콘으로 바로 열 수 있어서(더 빨리 쓸 수 있도록), 여기서는 뺐다. */
-  var highlightsBtn = el("button",{class:"btn", style:"margin-top:10px; width:100%;", onclick:function(){ backdrop.remove(); openHighlightsModal(); }},["⭐ 하이라이트 모아보기"]);
+  var highlightsBtn = el("button",{class:"btn", style:"margin-top:10px; width:100%;", onclick:function(){ backdrop.remove(); openHighlightsModal(); }},["⭐ 하이라이트 · ✍️ 메모 모아보기" + (noteCount() ? " (메모 " + noteCount() + ")" : "")]);
   sheet.appendChild(highlightsBtn);
   sheet.appendChild(el("button",{class:"btn", style:"margin-top:6px; width:100%;", onclick:function(){ backdrop.remove(); openPinsModal(); }},["📌 듣다가 표시한 구절 보기" + (pinCount() ? " (" + pinCount() + ")" : "")]));
   /* 예전 버전에서는 장을 열기만 해도 자동으로 읽음 표시가 됐었으므로, 그동안 쌓인 읽음 표시를
@@ -5071,61 +5468,83 @@ function openSettingsModal(){
   document.body.appendChild(backdrop);
 }
 
-/* ---------- 하이라이트 모아보기(묵상 노트용) ---------- */
-function openHighlightsModal(){
-  /* 모아보기 화면에서 "지우기"로 하이라이트를 없애도, 뒤에 이미 그려져 있던 읽기 화면의
-     구절 표시(user-mark)는 자동으로 갱신되지 않는다 — 모달을 닫을 때 변경이 있었으면
-     읽기 화면을 다시 그려서 반영한다. */
+/* ---------- ⭐ 하이라이트 · ✍️ 메모 모아보기 (묵상 노트용) ----------
+   하이라이트한 구절과 메모를 적은 구절을 성경 순서대로 한곳에 모아 본다. 위의 단추로 전체 / 메모 / 하이라이트만 골라 보기. */
+function openHighlightsModal(startTab){
   var changed = false;
   function closeAndSync(){
     backdrop.remove();
-    if(changed && state.screen === "reading") render();
+    if(changed && state.screen === "reading"){ rememberReadingView(); render(); }
   }
   var backdrop = el("div",{class:"modal-backdrop", onclick:function(e){ if(e.target===backdrop) closeAndSync(); }});
   var sheet = el("div",{class:"modal-sheet"});
-  sheet.appendChild(el("h3",{},["⭐ 하이라이트 모아보기"]));
-  var items = allHighlights();
-  if(!items.length){
-    sheet.appendChild(el("div",{class:"empty-hint"},["아직 표시한 구절이 없어요. 본문에서 구절을 눌러 하이라이트해보세요."]));
-  } else {
-    var copyAllBtn = el("button",{class:"btn btn-primary", style:"width:100%; margin-bottom:12px;", onclick:function(){
-      var combined = items.map(formatHighlightForCopy).join("\n\n");
-      copyText(combined).then(function(){ showToast("전체 " + items.length + "개 구절을 복사했어요"); });
-    }},["📋 전체 복사 (" + items.length + "개)"]);
-    sheet.appendChild(copyAllBtn);
-    var list = el("div",{});
-    items.forEach(function(h){
-      var item = el("div",{class:"highlight-item"});
-      item.appendChild(el("div",{class:"ref"},[refLabel(h.book,h.chapter,h.verse)]));
-      item.appendChild(el("div",{class:"txt"},[h.text]));
+  sheet.appendChild(el("h3",{},["⭐ 하이라이트 · 메모 모아보기"]));
+  function entries(){
+    var map = {};
+    Object.keys(highlightMap).forEach(function(k){ var h = highlightMap[k]; map[k] = {key:k, book:h.book, chapter:h.chapter, verse:h.verse, text:h.text || "", hl:true, note:null}; });
+    Object.keys(noteMap).forEach(function(k){
+      var n = noteMap[k];
+      if(!map[k]) map[k] = {key:k, book:n.book, chapter:n.chapter, verse:n.verse, text:n.text || "", hl:false, note:n};
+      else { map[k].note = n; if(n.text && (n.toVerse || n.verses)) map[k].text = n.text; }
+    });
+    return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){
+      if(a.book !== b.book) return a.book - b.book;
+      if(a.chapter !== b.chapter) return a.chapter - b.chapter;
+      return a.verse - b.verse;
+    });
+  }
+  function refOf(e){ return e.note ? noteRefLabel(e.note) : refLabel(e.book, e.chapter, e.verse); }
+  function copyOf(e){
+    var s = refOf(e) + " " + e.text;
+    if(e.note && e.note.note && e.note.note.trim()) s += "\n📝 " + e.note.note.trim();
+    return s;
+  }
+  var tab = startTab || "all";
+  var tabs = el("div",{class:"hl-tabs"});
+  var listWrap = el("div",{});
+  sheet.appendChild(tabs);
+  sheet.appendChild(listWrap);
+  function draw(){
+    var all = entries();
+    var nNote = all.filter(function(e){ return e.note; }).length, nHl = all.filter(function(e){ return e.hl; }).length;
+    clear(tabs);
+    [["all","전체 " + all.length],["note","✍️ 메모 " + nNote],["hl","🖍 하이라이트 " + nHl]].forEach(function(t){
+      tabs.appendChild(el("button",{class:tab === t[0] ? "on" : "", onclick:function(){ tab = t[0]; draw(); }},[t[1]]));
+    });
+    var items = all.filter(function(e){ return tab === "all" || (tab === "note" ? e.note : e.hl); });
+    clear(listWrap);
+    if(!items.length){
+      listWrap.appendChild(el("div",{class:"empty-hint"},[tab === "note" ? "아직 적은 메모가 없어요. 본문에서 구절을 꾹 눌러 고른 뒤 ✍️ 메모를 눌러 보세요." : "아직 표시한 구절이 없어요. 본문에서 구절을 꾹 눌러 하이라이트하거나 메모를 적어 보세요."]));
+      return;
+    }
+    listWrap.appendChild(el("button",{class:"btn btn-primary", style:"width:100%; margin-bottom:12px;", onclick:function(){
+      copyText(items.map(copyOf).join("\n\n")).then(function(){ showToast(items.length + "개 구절을 복사했어요"); });
+    }},["📋 모두 복사 (" + items.length + "개)"]));
+    items.forEach(function(e){
+      var item = el("div",{class:"highlight-item" + (e.hl ? "" : " note-only")});
+      item.appendChild(el("div",{class:"ref"},[(e.hl ? "🖍 " : "") + refOf(e)]));
+      item.appendChild(el("div",{class:"txt"},[e.text]));
       var noteInput = el("textarea",{placeholder:"묵상 메모를 적어보세요…"});
-      noteInput.value = h.note || "";
-      noteInput.addEventListener("change", function(){
-        setHighlightNote(h.book, h.chapter, h.verse, noteInput.value);
-        showToast("메모를 저장했어요");
-      });
+      noteInput.value = e.note ? e.note.note : "";
+      var t = 0;
+      var noteItem = e.note ? {book:e.note.book, chapter:e.note.chapter, verse:e.note.verse, toVerse:e.note.toVerse, verses:e.note.verses, text:e.note.text}
+        : {book:e.book, chapter:e.chapter, verse:e.verse, text:e.text};
+      noteInput.addEventListener("input", function(){ clearTimeout(t); t = setTimeout(function(){ saveNote(noteItem, noteInput.value); e.note = getNote(e.book, e.chapter, e.verse); changed = true; }, 500); });
+      noteInput.addEventListener("change", function(){ clearTimeout(t); saveNote(noteItem, noteInput.value); e.note = getNote(e.book, e.chapter, e.verse); changed = true; showToast(noteInput.value.trim() ? "메모를 저장했어요" : "메모를 지웠어요"); });
       item.appendChild(noteInput);
       var actions = el("div",{class:"actions"});
-      actions.appendChild(el("button",{class:"btn", onclick:function(){
-        copyText(formatHighlightForCopy(h)).then(function(){ showToast("복사됐어요"); });
-      }},["복사"]));
-      actions.appendChild(el("button",{class:"btn", onclick:function(){
-        goReading(h.book, h.chapter, h.verse);
-        backdrop.remove();
-      }},["본문 보기"]));
-      actions.appendChild(el("button",{class:"btn btn-ghost", style:"color:var(--danger);", onclick:function(){
-        toggleHighlight(h.book, h.chapter, h.verse, h.text);
-        changed = true;
-        item.remove();
-        showToast("하이라이트를 지웠어요");
-      }},["지우기"]));
+      actions.appendChild(el("button",{class:"btn", onclick:function(){ copyText(copyOf(e)).then(function(){ showToast("복사됐어요"); }); }},["복사"]));
+      actions.appendChild(el("button",{class:"btn", onclick:function(){ backdrop.remove(); goReading(e.book, e.chapter, e.verse); }},["본문 보기"]));
+      if(e.hl) actions.appendChild(el("button",{class:"btn btn-ghost", style:"color:var(--danger);", onclick:function(){
+        toggleHighlight(e.book, e.chapter, e.verse, e.text);
+        changed = true; showToast("하이라이트를 지웠어요"); draw();
+      }},["하이라이트 지우기"]));
       item.appendChild(actions);
-      list.appendChild(item);
+      listWrap.appendChild(item);
     });
-    sheet.appendChild(list);
   }
-  var closeBtn2 = el("button",{class:"btn btn-ghost", style:"margin-top:6px; width:100%;", onclick:closeAndSync},["닫기"]);
-  sheet.appendChild(closeBtn2);
+  draw();
+  sheet.appendChild(el("button",{class:"btn btn-ghost", style:"margin-top:6px; width:100%;", onclick:closeAndSync},["닫기"]));
   backdrop.appendChild(sheet);
   document.body.appendChild(backdrop);
 }
@@ -5365,6 +5784,7 @@ if(!ENV.isInApp && !ENV.isStandalone && ENV.isAndroid && $installBtn){
 }
 
 try{ exportPlanSched(); }catch(e){}
+setTimeout(syncBoot, 800);
 (async function boot(){
   var result = await silentRestoreConnection();
   if(result.status === "granted"){
@@ -5398,6 +5818,7 @@ try{ exportPlanSched(); }catch(e){}
 /* ===== 선 아이콘: 화면의 이모지를 가는 선 아이콘으로 바꿔 보여 줌 (기능 코드와 성경 본문은 건드리지 않음) ===== */
 (function(){
 var P={
+ cloud:'<path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.6 4.5 4.5 0 0 0 7 18.5z"/>',
  pin:'<path d="M12 21v-6"/><path d="M8 3h8l-1 6 3 3v2H6v-2l3-3z"/>',
  book:'<path d="M2.5 5.5c3-1.2 6.2-1 9.5 1 3.3-2 6.5-2.2 9.5-1v13c-3-1.2-6.2-1-9.5 1-3.3-2-6.5-2.2-9.5-1z"/><path d="M12 6.5v13"/>',
  cal:'<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -5428,13 +5849,13 @@ var P={
  leaf:'<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path d="M5 19l7-7"/>',
  drop:'<path d="M12 3.5c3 4 6 7.2 6 10.5a6 6 0 0 1-12 0c0-3.3 3-6.5 6-10.5z"/>'
 };
-var MAP={'📌':'pin','📖':'book','📅':'cal','📋':'clip','🖍':'marker','📚':'books','📁':'folder','📄':'file','🎧':'phones','🔍':'search','🔎':'search','🗣':'speak','🔊':'speak','⭐':'star','📲':'phone','🔄':'refresh','💾':'save','➕':'plus','🔠':'text','🔤':'text','📝':'pen','✍':'pen','🔓':'unlock','🗑':'trash','🛠':'tool','🎨':'palette','✈':'plane','⚠':'alert','✅':'check','⏳':'hour','⏭':'next','🌿':'leaf','💧':'drop','📦':'file'};
+var MAP={'📌':'pin','📖':'book','📅':'cal','📋':'clip','🖍':'marker','📚':'books','📁':'folder','📄':'file','🎧':'phones','🔍':'search','🔎':'search','🗣':'speak','🔊':'speak','⭐':'star','📲':'phone','🔄':'refresh','💾':'save','➕':'plus','🔠':'text','🔤':'text','📝':'pen','✍':'pen','☁':'cloud','🔓':'unlock','🗑':'trash','🛠':'tool','🎨':'palette','✈':'plane','⚠':'alert','✅':'check','⏳':'hour','⏭':'next','🌿':'leaf','💧':'drop','📦':'file'};
 var DROP=/(🎉|✨|👉|👈|️)\s?/g;
 var keys=Object.keys(MAP).map(function(k){return k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');});
 var RE=new RegExp('('+keys.join('|')+')\\uFE0F?\\s?','g');
 function ic(n){return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+P[n]+'</svg>';}
 function run(root){
-  var tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:function(n){var p=n.parentElement; if(!p||p.closest('svg,script,style,textarea,input,select,option,.verse-text,.verse-row'))return 2; RE.lastIndex=0; DROP.lastIndex=0; return (RE.test(n.nodeValue)||DROP.test(n.nodeValue))?1:2;}});
+  var tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:function(n){var p=n.parentElement; if(!p||p.closest('svg,script,style,textarea,input,select,option,.verse-text,.verse-row,.note-body,.note-verse'))return 2; RE.lastIndex=0; DROP.lastIndex=0; return (RE.test(n.nodeValue)||DROP.test(n.nodeValue))?1:2;}});
   var a=[]; while(tw.nextNode()) a.push(tw.currentNode);
   a.forEach(function(n){ var s=document.createElement('span'); s.innerHTML=n.nodeValue.replace(DROP,'').replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}).replace(RE,function(m,e){return ic(MAP[e]);}); var f=document.createDocumentFragment(); while(s.firstChild) f.appendChild(s.firstChild); n.parentNode.replaceChild(f,n); });
 }
